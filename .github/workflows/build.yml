@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: development-0.2
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -21,13 +23,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      
-
       - name: Install Android SDK packages
         shell: bash
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          echo "SDK Manager: $SDKMANAGER"
           set +o pipefail
           yes | "$SDKMANAGER" --licenses
           set -o pipefail
@@ -38,34 +37,39 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      
-      - name: Extract project
+      - name: Extract and save project files
         shell: bash
         run: |
           mkdir -p source
           unzip -q TVCommander-v0.2-source.zip -d source
-          echo "Searching for Gradle project..."
-          find source -name settings.gradle.kts -type f
+
           PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -type f | head -n 1)")
+
           if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
             echo "ERROR: Android project not found"
-            find source -maxdepth 5 -type f
             exit 1
           fi
-          echo "Project found at: $PROJECT_DIR"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+          rsync -a --exclude='.github/' --exclude='.git/' "$PROJECT_DIR"/ ./
 
-      
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract TV Commander v0.2 Android project"
+            git push origin HEAD:development-0.2
+          else
+            echo "No new project files to commit."
+          fi
+
       - name: Build APK
         shell: bash
         run: |
-          cd "$PROJECT_DIR"
           gradle --no-daemon assembleDebug
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/output/"
-      
-      
+          mkdir -p output
+          cp app/build/outputs/apk/debug/app-debug.apk output/
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
