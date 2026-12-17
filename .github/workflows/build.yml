@@ -24,7 +24,10 @@ jobs:
       
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          sdkmanager --version
           yes | sdkmanager --licenses
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
