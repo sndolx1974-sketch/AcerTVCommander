@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get repository files
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -20,6 +20,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         run: |
@@ -31,7 +34,9 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract project
-        run: unzip -q AcerTVCommander-source-project.zip -d source
+        run: |
+          unzip -q AcerTVCommander-source-project.zip -d source
+          ls -la source/AcerTVCommander
 
       - name: Build APK
         working-directory: source/AcerTVCommander
