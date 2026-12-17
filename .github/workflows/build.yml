@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p source
-          unzip -q TVCommander-v0.2-source.zip d source
+          unzip -q TVCommander-v0.2-source.zip -d source
           echo "Searching for Gradle project..."
           find source -name settings.gradle.kts -type f
           PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -type f | head -n 1)")
