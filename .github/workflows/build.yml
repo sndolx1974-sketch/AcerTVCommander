@@ -38,17 +38,36 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      
       - name: Extract project
+        shell: bash
         run: |
+          mkdir -p source
           unzip -q AcerTVCommander-source-project.zip -d source
-          ls -la source/AcerTVCommander
+          echo "Searching for Gradle project..."
+          find source -name settings.gradle.kts -type f
+          PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -type f | head -n 1)")
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "ERROR: Android project not found"
+            find source -maxdepth 5 -type f
+            exit 1
+          fi
+          echo "Project found at: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+
+      
       - name: Build APK
-        working-directory: source/AcerTVCommander
-        run: gradle --no-daemon assembleDebug
-
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/output/"
+      
+      
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TV-Commander-APK
-          path: source/AcerTVCommander/app/build/outputs/apk/debug/app-debug.apk
+          path: output/app-debug.apk
