@@ -37,7 +37,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract and save project files
+      - name: Build APK
         shell: bash
         run: |
           mkdir -p source
