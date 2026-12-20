@@ -7,6 +7,7 @@ on:
       - feature/tvpilot-tabs-custom-apps
       - feature/tvpilot-guided-help
       - release/tvpilot-v0.4.0
+      - feature/tvpilot-v0.5-dashboard
   workflow_dispatch:
 
 permissions:
