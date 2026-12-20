@@ -9,12 +9,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Keep the package ID stable so this redesign remains an update to the v0.2 app.
+        // Keep the application ID stable so Android can update the existing installation.
         applicationId = "in.acertv.commander.v02"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
     }
 
     buildFeatures {
