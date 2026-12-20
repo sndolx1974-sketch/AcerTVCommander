@@ -1,33 +1,36 @@
-# Acer TV Commander (early build project)
+# TVPilot — Your TV. Your control.
 
-An independent Android controller for an Acer R4G / Android TV. The app uses Android Wireless Debugging (ADB over TLS) directly from the phone; it does not depend on Bugjaeger, Automate, root, analytics, or a cloud account.
+TVPilot is a privacy-first Android companion for Android TV and Google TV. It connects directly to the TV using Wireless Debugging (ADB over TLS) on the local network. It does not require root, Bugjaeger, a cloud account, analytics, or paid services.
 
-## Current prototype scope
-- Pair with the TV using its Wireless debugging pairing code.
-- Connect using the separate Wireless debugging connection port.
-- Home, Back, D-pad, OK, volume controls.
-- Launch YouTube TV and Stremio.
-- Read RAM and Bluetooth manager diagnostics.
-- Confirm before rebooting.
-- ADB key is stored in app-private storage; pairing code is not persisted.
+## v0.3.0 redesign
 
-## Important
-This source project has **not been compiled or tested on a physical phone/TV** in the creation environment. It is not an APK yet. The build workflow below is intended to compile it in GitHub Actions. Review the build logs and test before trusting it with system operations.
+- New dark navy and teal dashboard identity.
+- Pairing and connection in one clearly labelled panel.
+- Quick remote controls: Home, Back, OK, D-pad and volume.
+- Read-only device, RAM, storage and Bluetooth diagnostics.
+- One-tap launch shortcuts for YouTube TV and Stremio.
+- Diagnostic output panel and guarded restart confirmation.
+- Keeps the existing application ID so the redesign can update the v0.2 package.
+- ADB key remains in app-private storage; pairing code is not persisted.
 
-The app uses `adb-kt` (Apache-2.0), a third-party ADB protocol library. It has not been independently security-audited. The app requests network access only to connect to the TV on your local network. Do not expose Wireless Debugging to public networks.
+## Security and limitations
+
+The app uses `adb-kt` (Apache-2.0), a third-party ADB protocol library that has not been independently security-audited. Network access is used to connect to the TV over the local network. Do not expose Wireless Debugging to public networks.
+
+The app must be built and tested on a real phone and TV before being treated as production-ready. Wireless Debugging pairing uses a temporary pairing port and six-digit code; the separate connection port is used for later connections. The app does not reuse Bugjaeger's private ADB keys.
 
 ## TV setup
+
 1. Keep the phone and TV on the same Wi-Fi network.
-2. On TV, open Settings > System > About and enable Developer options if needed (tap Build several times).
-3. Open Developer options > Wireless debugging and enable it.
-4. Choose Pair device with pairing code. Enter the displayed IP address, pairing port, and six-digit code in the app.
-5. Return to the Wireless debugging screen and note the separate IP address and connection port. Enter that port in the app and tap Test connection.
-6. Pairing code is temporary. Do not share it with anyone.
+2. Enable Developer options and Wireless debugging on the TV.
+3. Choose Pair device with pairing code and enter the TV IP, pairing port and six-digit code in TVPilot.
+4. Return to the Wireless debugging screen and enter the separate connection port.
+5. Tap Connect.
 
 ## Build
-Open this folder in Android Studio (Hedgehog or newer) and build `app` > `assembleDebug`, or push the project to GitHub and use the included Actions workflow. The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Limitations
-- This prototype expects Android 11+ Wireless Debugging TLS on the TV. It does not reuse Bugjaeger's private ADB keys or existing TCP connection automatically.
-- Pairing/connection APIs and dependency resolution need a real Gradle build and device test before this can be called a working APK.
-- This first version does not implement ChatGPT cloud integration. That requires a separately designed, authenticated bridge; do not expose a raw shell endpoint to the internet.
+The GitHub Actions workflow builds the debug APK with Java 17 and Android SDK 35. The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Design principle
+
+TVPilot is intended to remain lightweight, local-first and non-root. Destructive actions must be clearly labelled and confirmed. Plume and other user-selected launchers are not modified.
