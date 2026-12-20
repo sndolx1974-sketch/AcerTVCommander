@@ -102,7 +102,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  ){pad->
   Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal=14.dp, vertical=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
    Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF064B4B)),border=BorderStroke(1.dp,Teal),shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth()) {
-    Column(Modifier.fillMaxWidth().clickableNoop().padding(15.dp)) {
+    Column(Modifier.fillMaxWidth().padding(15.dp)) {
      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){
       Column(Modifier.weight(1f)){Text(if(connected)"✓  Your TV is connected" else "Connect your TV",fontWeight=FontWeight.Bold,fontSize=19.sp);Text(if(host.isBlank())"Same Wi-Fi • Secure wireless ADB" else "$host  •  ${if(connected)"Connected" else status}",color=Color(0xFFB9D9E6),fontSize=13.sp)}
       TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Hide" else "Details")}
