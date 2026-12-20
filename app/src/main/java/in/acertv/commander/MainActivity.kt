@@ -380,7 +380,6 @@ private fun PilotScreen(
                         OutlinedButton(onClick = { connected = false; showConnectionSettings = true },
                             modifier = Modifier.fillMaxWidth()) { Text("Disconnect display") }
                     }
-                    }
                     SectionCard("Device actions", "Actions that affect the TV require confirmation.") {
                         OutlinedButton(onClick = { pendingRestart = true }, enabled = !busy,
                             modifier = Modifier.fillMaxWidth()) { Text("Restart TV…") }
