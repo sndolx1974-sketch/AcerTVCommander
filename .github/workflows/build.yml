@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/tvpilot-redesign
+      - feature/tvpilot-tabs-custom-apps
   workflow_dispatch:
 
 permissions:
