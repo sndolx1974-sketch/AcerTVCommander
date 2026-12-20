@@ -9,15 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.ListAlt
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -111,6 +104,7 @@ private fun PilotScreen(
     val apps = remember { mutableStateListOf<AppEntry>().apply { addAll(initialApps) } }
     val scope = rememberCoroutineScope()
     val keyProvider = remember(keyFile) { FileKeyProvider(keyFile) }
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
 
     fun runCommand(command: String, diagnostic: Boolean = false) {
         if (busy) return
@@ -131,7 +125,7 @@ private fun PilotScreen(
                 output = if (result.isSuccess) result.stdoutText.ifBlank { "Command completed." }
                     else "Command failed (${result.exitCode}):\n${result.stderrText}"
                 status = if (result.isSuccess) "Connected" else "Command failed"
-                if (result.isSuccess) connected = true
+                if (result.isSuccess) { connected = true; showConnectionSettings = false }
                 if (diagnostic) selectedTab = 3
             } catch (t: Throwable) {
                 status = "Connection failed"
@@ -193,15 +187,15 @@ private fun PilotScreen(
         bottomBar = {
             NavigationBar(containerColor = PilotSurface) {
                 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.Dashboard, contentDescription = null) }, label = { Text("Remote") })
+                    icon = { Text("⌂") }, label = { Text("Remote") })
                 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Favorite, contentDescription = null) }, label = { Text("Health") })
+                    icon = { Text("♥") }, label = { Text("Health") })
                 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Default.Apps, contentDescription = null) }, label = { Text("Apps") })
+                    icon = { Text("▦") }, label = { Text("Apps") })
                 NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Default.ListAlt, contentDescription = null) }, label = { Text("Diagnostics") })
+                    icon = { Text("≡") }, label = { Text("Diagnostics") })
                 NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("Settings") })
+                    icon = { Text("⚙") }, label = { Text("Settings") })
             }
         }
     ) { padding ->
@@ -313,7 +307,7 @@ private fun PilotScreen(
                         Text(output, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        OutlinedButton(onClick = { androidx.compose.ui.platform.LocalClipboardManager.current.setText(androidx.compose.ui.text.AnnotatedString(output)) },
+                        OutlinedButton(onClick = { clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(output)) },
                             modifier = Modifier.fillMaxWidth()) { Text("Copy output") }
                     }
                 }
