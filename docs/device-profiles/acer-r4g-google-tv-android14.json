@@ -1,0 +1,48 @@
+{
+  "profile_id": "acer-r4g-google-tv-android14",
+  "manufacturer_reported": "MOKA",
+  "consumer_brand": "Acer",
+  "model_reported": "R4G 50-inch Google TV",
+  "device": "R4_GTV",
+  "board": "Realtek RTD2851M",
+  "ram_gb_reported": 2,
+  "android_version": "14",
+  "build_id": "UKR1.260308/5597",
+  "build_fingerprint": "ACER/ACER_NFF/R4_GTV:14/UKR1.260308/5597:user/release-keys",
+  "abi_reported": "32-bit ARM",
+  "identity_confidence": "exact_fingerprint_match_to_community_report",
+  "operational_verification": "not_certified",
+  "launcher_policy": {
+    "user_launcher": "Plume (dev.plume)",
+    "preserve_user_working_launcher": true,
+    "do_not_silently_change_home": true,
+    "stock_launcher_package": "com.google.android.apps.tv.launcherx",
+    "setup_wizard_package": "com.google.android.tungsten.setupwraith",
+    "risk": "RED",
+    "note": "A community report documents Acer firmware re-enabling setupwraith during boot. A launcher configuration that works before reboot may fail after a cold boot. Do not disable, uninstall, or restore launcher/setup-wizard packages automatically."
+  },
+  "debloat_policy": {
+    "green_approved_packages": [],
+    "amber_requires_explanation_and_confirmation": true,
+    "red_requires_individual_confirmation_at_each_step": true,
+    "unknown_packages": "RED",
+    "launcher_or_setup_packages": "RED",
+    "note": "No package is approved for one-click lite debloating on this profile yet. Package recommendations from other TV models must not be imported as safe."
+  },
+  "cache_policy": {
+    "cache_only": true,
+    "never_clear_app_data": true,
+    "must_verify_command_support": true,
+    "must_verify_result": true
+  },
+  "boot_testing": {
+    "cold_boot_verification_required_after_any_launcher_or_package_change": true,
+    "stop_if_home_is_black_or_unexpected": true
+  },
+  "source": {
+    "type": "community_issue_report",
+    "url": "https://github.com/Gathin23/cleanyourtv/issues/1106",
+    "reported_date": "2026-10-23",
+    "limitations": "One owner report. Exact fingerprint identity match does not prove every package action is safe or reproduce the same result on every unit."
+  }
+}
