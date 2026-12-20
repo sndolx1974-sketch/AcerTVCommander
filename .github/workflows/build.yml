@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -44,9 +45,39 @@ jobs:
       - name: Build APK
         run: gradle --no-daemon assembleDebug
 
+      # Do not publish an APK that Android cannot install over the prior release.
+      - name: Verify upgrade signing certificate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          NEW_APK="app/build/outputs/apk/debug/app-debug.apk"
+          new_cert="$("$APKSIGNER" verify --print-certs "$NEW_APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2; exit}')"
+          if [ -z "$new_cert" ]; then
+            echo "::error::Could not read the new APK signing certificate."
+            exit 1
+          fi
+
+          for artifact_id in 17385283213 17389228723; do
+            curl --fail --location --silent --show-error \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" \
+              --output "baseline-$artifact_id.zip"
+            unzip -p "baseline-$artifact_id.zip" app-debug.apk > baseline.apk
+            old_cert="$("$APKSIGNER" verify --print-certs baseline.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2; exit}')"
+            if [ -z "$old_cert" ] || [ "$old_cert" != "$new_cert" ]; then
+              echo "::error::Signing certificate mismatch with artifact $artifact_id. This APK is not safe to offer as an in-place update."
+              exit 1
+            fi
+            echo "Signing certificate matches baseline artifact $artifact_id."
+          done
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TVPilot-APK-v0.4.0
+          name: TVPilot-APK-v0.4.1
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
