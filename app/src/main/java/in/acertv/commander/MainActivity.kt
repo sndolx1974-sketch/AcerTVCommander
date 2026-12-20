@@ -9,8 +9,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.ListAlt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,32 +36,45 @@ private val PilotTeal = Color(0xFF53D6C7)
 private val PilotBackground = Color(0xFF08131F)
 private val PilotSurface = Color(0xFF112333)
 
+private data class AppEntry(val name: String, val packageName: String) {
+    fun encode(): String = "$name|$packageName"
+    companion object {
+        fun decode(value: String): AppEntry? {
+            val parts = value.split("|", limit = 2)
+            return if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank())
+                AppEntry(parts[0], parts[1]) else null
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("tv", MODE_PRIVATE)
+        val defaultApps = listOf(
+            AppEntry("YouTube", "com.google.android.youtube.tv"),
+            AppEntry("Stremio", "com.stremio.one")
+        )
+        val savedApps = prefs.getStringSet("apps", null)?.mapNotNull(AppEntry::decode) ?: defaultApps
         setContent {
             val colors = darkColorScheme(
-                primary = PilotTeal,
-                onPrimary = Color(0xFF06201E),
-                background = PilotBackground,
-                onBackground = Color(0xFFEAF4F8),
-                surface = PilotSurface,
-                onSurface = Color(0xFFEAF4F8),
-                surfaceVariant = Color(0xFF1B3041),
-                onSurfaceVariant = Color(0xFFB4C6D2)
+                primary = PilotTeal, onPrimary = Color(0xFF06201E),
+                background = PilotBackground, onBackground = Color(0xFFEAF4F8),
+                surface = PilotSurface, onSurface = Color(0xFFEAF4F8),
+                surfaceVariant = Color(0xFF1B3041), onSurfaceVariant = Color(0xFFB4C6D2)
             )
             MaterialTheme(colorScheme = colors) {
                 PilotScreen(
                     initialHost = prefs.getString("host", "") ?: "",
                     initialPairPort = prefs.getString("pairPort", "") ?: "",
                     initialConnectPort = prefs.getString("connectPort", "") ?: "",
+                    initialApps = savedApps,
                     onSave = { host, pairPort, connectPort ->
-                        prefs.edit()
-                            .putString("host", host)
-                            .putString("pairPort", pairPort)
-                            .putString("connectPort", connectPort)
-                            .apply()
+                        prefs.edit().putString("host", host).putString("pairPort", pairPort)
+                            .putString("connectPort", connectPort).apply()
+                    },
+                    onSaveApps = { apps ->
+                        prefs.edit().putStringSet("apps", apps.map(AppEntry::encode).toSet()).apply()
                     },
                     keyFile = File(filesDir, "acer-tv-adbkey")
                 )
@@ -69,7 +89,9 @@ private fun PilotScreen(
     initialHost: String,
     initialPairPort: String,
     initialConnectPort: String,
+    initialApps: List<AppEntry>,
     onSave: (String, String, String) -> Unit,
+    onSaveApps: (List<AppEntry>) -> Unit,
     keyFile: File
 ) {
     var host by remember { mutableStateOf(initialHost) }
@@ -77,37 +99,46 @@ private fun PilotScreen(
     var connectPort by remember { mutableStateOf(initialConnectPort) }
     var pin by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Not connected") }
-    var output by remember { mutableStateOf("Pair your TV once, then connect securely over your local Wi-Fi.") }
+    var connected by remember { mutableStateOf(false) }
+    var showConnectionSettings by remember { mutableStateOf(false) }
+    var output by remember { mutableStateOf("Connect to your TV to begin.") }
     var busy by remember { mutableStateOf(false) }
     var pendingRestart by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var showAddApp by remember { mutableStateOf(false) }
+    var newAppName by remember { mutableStateOf("") }
+    var newAppPackage by remember { mutableStateOf("") }
+    val apps = remember { mutableStateListOf<AppEntry>().apply { addAll(initialApps) } }
     val scope = rememberCoroutineScope()
     val keyProvider = remember(keyFile) { FileKeyProvider(keyFile) }
 
-    fun runCommand(command: String) {
+    fun runCommand(command: String, diagnostic: Boolean = false) {
         if (busy) return
         val port = connectPort.toIntOrNull()
         if (host.isBlank() || port == null) {
-            output = "Enter the TV IP address and connection port first."
+            output = "Enter the TV IP address and connection port in Settings first."
+            selectedTab = 4
             return
         }
         busy = true
-        status = "Connecting…"
+        status = "Working…"
         onSave(host.trim(), pairPort.trim(), connectPort.trim())
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
                     AdbClient.connectTls(host.trim(), port, keyProvider).use { it.shell(command) }
                 }
-                output = if (result.isSuccess) {
-                    result.stdoutText.ifBlank { "Command completed." }
-                } else {
-                    "Command failed (${result.exitCode}):\n${result.stderrText}"
-                }
+                output = if (result.isSuccess) result.stdoutText.ifBlank { "Command completed." }
+                    else "Command failed (${result.exitCode}):\n${result.stderrText}"
                 status = if (result.isSuccess) "Connected" else "Command failed"
+                if (result.isSuccess) connected = true
+                if (diagnostic) selectedTab = 3
             } catch (t: Throwable) {
                 status = "Connection failed"
+                connected = false
                 output = (t.message ?: t.javaClass.simpleName) +
                     "\n\nCheck Wireless debugging and the current connection port."
+                if (diagnostic) selectedTab = 3
             } finally {
                 busy = false
             }
@@ -118,6 +149,7 @@ private fun PilotScreen(
         val port = pairPort.toIntOrNull()
         if (host.isBlank() || port == null || pin.length != 6) {
             output = "Enter the TV IP, pairing port and six-digit pairing code."
+            selectedTab = 3
             return
         }
         busy = true
@@ -129,15 +161,15 @@ private fun PilotScreen(
                     AdbClient.pairTls(host.trim(), port, pin.trim(), keyProvider)
                 }
                 status = if (result.isSuccess) "Pairing successful" else "Pairing failed"
-                output = if (result.isSuccess) {
-                    "This phone is paired. Enter the separate connection port and tap Connect."
-                } else {
-                    "Pairing did not complete: ${result.exceptionOrNull()?.message}"
-                }
+                output = if (result.isSuccess)
+                    "This phone is paired. Enter the separate connection port, then tap Connect."
+                else "Pairing did not complete: ${result.exceptionOrNull()?.message}"
                 pin = ""
+                selectedTab = 3
             } catch (t: Throwable) {
                 status = "Pairing failed"
                 output = t.message ?: t.javaClass.simpleName
+                selectedTab = 3
             } finally {
                 busy = false
             }
@@ -155,10 +187,22 @@ private fun PilotScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = PilotSurface) {
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Default.Dashboard, contentDescription = null) }, label = { Text("Remote") })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.Favorite, contentDescription = null) }, label = { Text("Health") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Default.Apps, contentDescription = null) }, label = { Text("Apps") })
+                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Default.ListAlt, contentDescription = null) }, label = { Text("Diagnostics") })
+                NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("Settings") })
+            }
         }
     ) { padding ->
         Column(
@@ -171,14 +215,15 @@ private fun PilotScreen(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF153344)),
                 border = BorderStroke(1.dp, Color(0xFF285064))
             ) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("DEVICE CONTROL CENTRE", color = PilotTeal, fontSize = 11.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                    Text("Your TV, at a glance.", style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold)
+                    Text(if (connected) "Your TV is connected." else "Your TV, at a glance.",
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(shape = RoundedCornerShape(50), color = Color(0xFF234B4A)) {
-                            Text(if (busy) "WORKING" else status.uppercase(), modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        Surface(shape = RoundedCornerShape(50), color = if (connected) Color(0xFF234B4A) else Color(0xFF293849)) {
+                            Text(if (busy) "WORKING" else status.uppercase(),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 color = PilotTeal, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         Text("Private local ADB connection", color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -187,100 +232,156 @@ private fun PilotScreen(
                 }
             }
 
-            SectionCard("Connect your TV", "Use the two ports shown on the TV's Wireless debugging screen.") {
-                OutlinedTextField(
-                    value = host, onValueChange = { host = it }, label = { Text("TV IP address") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = pairPort, onValueChange = { pairPort = it.filter(Char::isDigit) },
-                        label = { Text("Pairing port") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = connectPort, onValueChange = { connectPort = it.filter(Char::isDigit) },
-                        label = { Text("Connect port") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                OutlinedTextField(
-                    value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) },
-                    label = { Text("6-digit pairing code") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { pair() }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                        Text("Pair TV")
+            when (selectedTab) {
+                0 -> {
+                    if (!connected || showConnectionSettings) {
+                        SectionCard("Connect your TV", "Use the two ports shown on the TV's Wireless debugging screen.") {
+                            OutlinedTextField(value = host, onValueChange = { host = it },
+                                label = { Text("TV IP address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(value = pairPort, onValueChange = { pairPort = it.filter(Char::isDigit) },
+                                    label = { Text("Pairing port") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f))
+                                OutlinedTextField(value = connectPort, onValueChange = { connectPort = it.filter(Char::isDigit) },
+                                    label = { Text("Connect port") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f))
+                            }
+                            OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                                label = { Text("6-digit pairing code") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { pair() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Pair TV") }
+                                FilledTonalButton(onClick = { runCommand("getprop ro.product.model && getprop ro.build.version.release") },
+                                    enabled = !busy, modifier = Modifier.weight(1f)) { Text("Connect") }
+                            }
+                        }
+                    } else {
+                        OutlinedButton(onClick = { showConnectionSettings = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Connection settings")
+                        }
                     }
-                    FilledTonalButton(
-                        onClick = { runCommand("getprop ro.product.model && getprop ro.build.version.release") },
-                        enabled = !busy, modifier = Modifier.weight(1f)
-                    ) { Text("Connect") }
-                }
-            }
-
-            SectionCard("Quick controls", "Send everyday remote commands over your secure connection.") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("⌂  Home", Modifier.weight(1f)) { runCommand("input keyevent 3") }
-                    ActionButton("↶  Back", Modifier.weight(1f)) { runCommand("input keyevent 4") }
-                    ActionButton("OK", Modifier.weight(1f)) { runCommand("input keyevent 66") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("↑", Modifier.weight(1f)) { runCommand("input keyevent 19") }
-                    ActionButton("↓", Modifier.weight(1f)) { runCommand("input keyevent 20") }
-                    ActionButton("←", Modifier.weight(1f)) { runCommand("input keyevent 21") }
-                    ActionButton("→", Modifier.weight(1f)) { runCommand("input keyevent 22") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("Volume +", Modifier.weight(1f)) { runCommand("input keyevent 24") }
-                    ActionButton("Volume −", Modifier.weight(1f)) { runCommand("input keyevent 25") }
-                }
-            }
-
-            SectionCard("TV health", "Read-only checks. No settings are changed.") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("Device info", Modifier.weight(1f)) {
-                        runCommand("echo 'MANUFACTURER'; getprop ro.product.manufacturer; echo 'MODEL'; getprop ro.product.model; echo 'DEVICE'; getprop ro.product.device; echo 'ANDROID'; getprop ro.build.version.release; echo 'SDK'; getprop ro.build.version.sdk; echo 'BUILD'; getprop ro.build.display.id; echo 'PATCH'; getprop ro.build.version.security_patch; echo 'CPU'; getprop ro.product.cpu.abi")
+                    SectionCard("Quick controls", "Send everyday remote commands over your secure connection.") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ActionButton("⌂  Home", Modifier.weight(1f)) { runCommand("input keyevent 3") }
+                            ActionButton("↶  Back", Modifier.weight(1f)) { runCommand("input keyevent 4") }
+                            ActionButton("OK", Modifier.weight(1f)) { runCommand("input keyevent 66") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ActionButton("↑", Modifier.weight(1f)) { runCommand("input keyevent 19") }
+                            ActionButton("↓", Modifier.weight(1f)) { runCommand("input keyevent 20") }
+                            ActionButton("←", Modifier.weight(1f)) { runCommand("input keyevent 21") }
+                            ActionButton("→", Modifier.weight(1f)) { runCommand("input keyevent 22") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ActionButton("Volume +", Modifier.weight(1f)) { runCommand("input keyevent 24") }
+                            ActionButton("Volume −", Modifier.weight(1f)) { runCommand("input keyevent 25") }
+                        }
                     }
-                    ActionButton("RAM", Modifier.weight(1f)) { runCommand("free -h") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("Storage", Modifier.weight(1f)) {
-                        runCommand("echo 'FILESYSTEM STORAGE'; df -h /data /storage/emulated/0; echo 'MOUNTED VOLUMES'; df -h")
+                1 -> {
+                    SectionCard("TV health", "Choose a check. Results open automatically in Diagnostics.") {
+                        ActionButton("Device info", Modifier.fillMaxWidth()) {
+                            runCommand("echo 'MANUFACTURER'; getprop ro.product.manufacturer; echo 'MODEL'; getprop ro.product.model; echo 'DEVICE'; getprop ro.product.device; echo 'ANDROID'; getprop ro.build.version.release; echo 'SDK'; getprop ro.build.version.sdk; echo 'BUILD'; getprop ro.build.display.id; echo 'PATCH'; getprop ro.build.version.security_patch; echo 'CPU'; getprop ro.product.cpu.abi", true)
+                        }
+                        ActionButton("RAM", Modifier.fillMaxWidth()) { runCommand("free -h", true) }
+                        ActionButton("Storage", Modifier.fillMaxWidth()) {
+                            runCommand("echo 'FILESYSTEM STORAGE'; df -h /data /storage/emulated/0; echo 'MOUNTED VOLUMES'; df -h", true)
+                        }
+                        ActionButton("Bluetooth", Modifier.fillMaxWidth()) { runCommand("dumpsys bluetooth_manager", true) }
                     }
-                    ActionButton("Bluetooth", Modifier.weight(1f)) { runCommand("dumpsys bluetooth_manager") }
+                }
+                2 -> {
+                    SectionCard("Launch apps", "Add your own TV apps using their Android package names.") {
+                        apps.forEach { app ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ActionButton(app.name, Modifier.weight(1f)) {
+                                    runCommand("monkey -p '${app.packageName}' 1")
+                                }
+                                TextButton(onClick = {
+                                    apps.remove(app)
+                                    onSaveApps(apps.toList())
+                                }) { Text("Remove") }
+                            }
+                        }
+                        Button(onClick = { newAppName = ""; newAppPackage = ""; showAddApp = true },
+                            modifier = Modifier.fillMaxWidth()) { Text("＋ Add custom app") }
+                    }
+                }
+                3 -> {
+                    SectionCard("Diagnostic output", "Latest response from your TV.") {
+                        Text(output, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { androidx.compose.ui.platform.LocalClipboardManager.current.setText(androidx.compose.ui.text.AnnotatedString(output)) },
+                            modifier = Modifier.fillMaxWidth()) { Text("Copy output") }
+                    }
+                }
+                4 -> {
+                    SectionCard("Connection", "Manage your saved TV connection details.") {
+                        Text(if (connected) "Connected to $host" else "Not currently connected")
+                        OutlinedButton(onClick = { showConnectionSettings = !showConnectionSettings },
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showConnectionSettings) "Hide connection details" else "Edit connection details")
+                        }
+                        if (showConnectionSettings) {
+                            OutlinedTextField(value = host, onValueChange = { host = it },
+                                label = { Text("TV IP address") }, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(value = pairPort, onValueChange = { pairPort = it.filter(Char::isDigit) },
+                                    label = { Text("Pairing port") }, modifier = Modifier.weight(1f))
+                                OutlinedTextField(value = connectPort, onValueChange = { connectPort = it.filter(Char::isDigit) },
+                                    label = { Text("Connect port") }, modifier = Modifier.weight(1f))
+                            }
+                            OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                                label = { Text("6-digit pairing code") }, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { pair() }, modifier = Modifier.weight(1f)) { Text("Pair TV") }
+                                Button(onClick = { runCommand("getprop ro.product.model && getprop ro.build.version.release") },
+                                    modifier = Modifier.weight(1f)) { Text("Connect") }
+                            }
+                        }
+                        OutlinedButton(onClick = { connected = false; showConnectionSettings = true },
+                            modifier = Modifier.fillMaxWidth()) { Text("Disconnect display") }
+                    }
+                    SectionCard("Device actions", "Actions that affect the TV require confirmation.") {
+                        OutlinedButton(onClick = { pendingRestart = true }, enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()) { Text("Restart TV…") }
+                    }
+                    Text("Privacy first • No account • No analytics • ADB key stays in private app storage. Pairing codes are never saved.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-
-            SectionCard("Launch apps", "Open apps already installed on your TV.") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("YouTube", Modifier.weight(1f)) { runCommand("monkey -p com.google.android.youtube.tv 1") }
-                    ActionButton("Stremio", Modifier.weight(1f)) { runCommand("monkey -p com.stremio.one 1") }
-                }
-            }
-
-            SectionCard("Diagnostic output", "Latest response from your TV.") {
-                Text(output, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-
-            OutlinedButton(onClick = { pendingRestart = true }, enabled = !busy,
-                modifier = Modifier.fillMaxWidth()) {
-                Text("Restart TV…")
-            }
-
-            Text(
-                "Privacy first • No account • No analytics • ADB key stays in private app storage. Pairing codes are never saved.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)
-            )
+            Spacer(Modifier.height(8.dp))
         }
+    }
+
+    if (showAddApp) {
+        AlertDialog(
+            onDismissRequest = { showAddApp = false },
+            title = { Text("Add a TV app") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = newAppName, onValueChange = { newAppName = it },
+                        label = { Text("Display name") }, singleLine = true)
+                    OutlinedTextField(value = newAppPackage, onValueChange = { newAppPackage = it },
+                        label = { Text("Android package name") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = newAppName.trim()
+                    val pkg = newAppPackage.trim()
+                    if (name.isNotEmpty() && pkg.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) {
+                        apps.add(AppEntry(name, pkg))
+                        onSaveApps(apps.toList())
+                        showAddApp = false
+                    }
+                }) { Text("Add app") }
+            },
+            dismissButton = { TextButton(onClick = { showAddApp = false }) { Text("Cancel") } }
+        )
     }
 
     if (pendingRestart) {
@@ -291,28 +392,18 @@ private fun PilotScreen(
             confirmButton = {
                 TextButton(onClick = { pendingRestart = false; runCommand("reboot") }) { Text("Restart") }
             },
-            dismissButton = {
-                TextButton(onClick = { pendingRestart = false }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(onClick = { pendingRestart = false }) { Text("Cancel") } }
         )
     }
 }
 
 @Composable
-private fun SectionCard(
-    title: String,
-    subtitle: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
+private fun SectionCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall,
@@ -326,12 +417,8 @@ private fun SectionCard(
 @Composable
 private fun ActionButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 46.dp),
-        shape = RoundedCornerShape(13.dp),
-        border = BorderStroke(1.dp, Color(0xFF345366)),
+        onClick = onClick, modifier = modifier.heightIn(min = 46.dp),
+        shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, Color(0xFF345366)),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-    ) {
-        Text(label, fontWeight = FontWeight.Medium)
-    }
+    ) { Text(label, fontWeight = FontWeight.Medium) }
 }
