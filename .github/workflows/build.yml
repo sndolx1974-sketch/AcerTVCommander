@@ -5,6 +5,7 @@ on:
     branches:
       - feature/tvpilot-redesign
       - feature/tvpilot-tabs-custom-apps
+      - feature/tvpilot-guided-help
   workflow_dispatch:
 
 permissions:
