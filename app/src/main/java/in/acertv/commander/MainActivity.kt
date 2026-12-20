@@ -376,6 +376,13 @@ private fun PilotScreen(
                     Text("Privacy first • No account • No analytics • ADB key stays in private app storage. Pairing codes are never saved.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SectionCard("About TVPilot", "Your TV. Your control.") {
+                        Text("Created and owned by Sandeep Chandiok.",
+                            fontWeight = FontWeight.SemiBold)
+                        Text("Developed with technical and development assistance from ChatGPT, an AI assistant by OpenAI. ChatGPT is not an owner or legal partner of this project.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
