@@ -1,4 +1,3 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -10,14 +9,15 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // Keep the package ID stable so this redesign remains an update to the v0.2 app.
         applicationId = "in.acertv.commander.v02"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
-        buildFeatures {
+    buildFeatures {
         compose = true
     }
 
