@@ -1,6 +1,9 @@
 name: Build TVPilot APK
 
 on:
+  push:
+    branches:
+      - feature/tvpilot-redesign
   workflow_dispatch:
 
 permissions:
