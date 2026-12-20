@@ -10,7 +10,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "in.acertv.commander.v02""
+        applicationId = "in.acertv.commander.v02"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
