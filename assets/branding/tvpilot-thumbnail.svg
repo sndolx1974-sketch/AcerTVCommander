@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
+<title id="title">TVPilot — Your TV. Your control.</title>
+<desc id="desc">TVPilot helps people diagnose and troubleshoot Android TV and Google TV safely, one step at a time.</desc>
+<defs>
+  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#061329"/><stop offset=".55" stop-color="#0B2D5B"/><stop offset="1" stop-color="#061329"/></linearGradient>
+  <linearGradient id="cyan" x2="1"><stop stop-color="#18C9E8"/><stop offset="1" stop-color="#68F5FF"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1280" height="720" rx="42" fill="url(#bg)"/>
+<circle cx="1040" cy="120" r="260" fill="#0B65A7" opacity=".12"/>
+<circle cx="210" cy="620" r="280" fill="#00CFEA" opacity=".07"/>
+<rect x="72" y="64" width="1136" height="592" rx="36" fill="#07172F" stroke="#16DDF3" stroke-width="3" opacity=".96"/>
+<g transform="translate(150 185)" filter="url(#glow)">
+  <rect x="0" y="0" width="470" height="300" rx="28" fill="#0B2850" stroke="url(#cyan)" stroke-width="9"/>
+  <rect x="22" y="22" width="426" height="250" rx="15" fill="#06152E"/>
+  <path d="M45 150h88l26-38 27 78 39-132 39 113 25-43h137" fill="none" stroke="#20E8F8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M180 307h110l24 25H156z" fill="#9DEFFA"/>
+  <circle cx="390" cy="265" r="90" fill="#0A2143" stroke="#28DFF5" stroke-width="10"/>
+  <path d="M390 205l-22 29h44zM390 325l-22-29h44zM330 265l29-22v44zM450 265l-29-22v44z" fill="#E9FBFF"/>
+  <circle cx="390" cy="265" r="20" fill="#16DDF3"/>
+</g>
+<g font-family="Arial, Helvetica, sans-serif">
+  <text x="690" y="270" font-size="94" font-weight="800" fill="#FFFFFF">TV<tspan fill="#20DDF2">Pilot</tspan></text>
+  <text x="695" y="330" font-size="28" font-weight="700" letter-spacing="4" fill="#9CEEFF">YOUR TV. YOUR CONTROL.</text>
+  <path d="M695 365h390" stroke="#20DDF2" stroke-width="4" opacity=".85"/>
+  <text x="695" y="425" font-size="29" fill="#FFFFFF">Diagnose • Understand • Troubleshoot</text>
+  <text x="695" y="472" font-size="29" fill="#FFFFFF">One safe step at a time.</text>
+  <g transform="translate(695 530)" fill="none" stroke="#35DFF3" stroke-width="4">
+    <rect width="66" height="54" rx="14"/><path d="M12 27h12l7-12 9 25 8-18h7"/>
+    <rect x="100" width="66" height="54" rx="14"/><path d="M116 16h34M116 27h34M116 38h24"/>
+    <rect x="200" width="66" height="54" rx="14"/><path d="M233 10v34M216 27h34"/>
+  </g>
+</g>
+</svg>
