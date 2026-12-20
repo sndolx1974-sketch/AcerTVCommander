@@ -1,17 +1,25 @@
 # TVPilot — Your TV. Your control.
 
-TVPilot is a privacy-first Android companion for Android TV and Google TV. It connects directly to the TV using Wireless Debugging (ADB over TLS) on the local network. It does not require root, Bugjaeger, a cloud account, analytics, or paid services.
+![TVPilot branding](assets/branding/tvpilot-thumbnail.svg)
 
-## v0.3.0 redesign
+TVPilot is a privacy-first Android companion for Android TV and Google TV. It helps owners understand, diagnose and safely troubleshoot their TVs through guided, user-performed steps. TVPilot does not claim to repair a TV automatically.
 
-- New dark navy and teal dashboard identity.
-- Pairing and connection in one clearly labelled panel.
-- Quick remote controls: Home, Back, OK, D-pad and volume.
+## What TVPilot is for
+
+- Guided diagnosis for slow performance and low memory.
+- App installation, storage and USB troubleshooting.
+- Launcher, Bluetooth and connectivity checks.
+- Read-only checks first, with plain-language explanations.
+- Copyable commands and outputs that users can review with ChatGPT.
+- No root required; no blind disabling of system apps.
+
+## Current companion features
+
+- Wireless Debugging connection over the local network.
 - Read-only device, RAM, storage and Bluetooth diagnostics.
-- One-tap launch shortcuts for YouTube TV and Stremio.
-- Diagnostic output panel and guarded restart confirmation.
-- Keeps the existing application ID so the redesign can update the v0.2 package.
-- ADB key remains in app-private storage; pairing code is not persisted.
+- Guided troubleshooting cards with safe checks.
+- Remote controls as a secondary convenience.
+- Custom app shortcuts.
 
 ## Security and limitations
 
@@ -33,4 +41,4 @@ The GitHub Actions workflow builds the debug APK with Java 17 and Android SDK 35
 
 ## Design principle
 
-TVPilot is intended to remain lightweight, local-first and non-root. Destructive actions must be clearly labelled and confirmed. Plume and other user-selected launchers are not modified.
+TVPilot is intended to remain lightweight, local-first and non-root. It guides users through checks and explains suggested actions; the user performs each action. Destructive actions must be clearly labelled and confirmed. Plume and other user-selected launchers are not modified.
