@@ -3,7 +3,7 @@ package `in`.acertv.commander
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.*\nimport androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,56 +97,85 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  }
  Scaffold(
   containerColor=Bg,
-  topBar={TopAppBar(title={Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=25.sp);Text("CONTROL • DIAGNOSE • FIX",fontSize=10.sp,color=Teal,letterSpacing=1.2.sp)}},actions={IconButton(onClick={settings=!settings}){Text("⚙",fontSize=24.sp)}},colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg))},
-  bottomBar={NavigationBar(containerColor=Panel){NavigationBarItem(selected=!settings,onClick={settings=false},icon={Text("⌂")},label={Text("Home")});NavigationBarItem(selected=settings,onClick={settings=true},icon={Text("⚙")},label={Text("Settings")})}}
+  topBar={TopAppBar(
+   title={Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+    Box(Modifier.size(46.dp).background(Color(0xFF073B69),RoundedCornerShape(13.dp)).border(1.dp,Color(0xFF19BCEB),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("✓",fontSize=31.sp,fontWeight=FontWeight.Black,color=Color(0xFF5BFA67))}
+    Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=27.sp,color=Color.White);Text("Control • Diagnose • Fix",fontSize=12.sp,color=Color(0xFFB8D9F5))}
+   }},
+   actions={IconButton(onClick={settings=!settings}){Text("⚙",fontSize=25.sp,color=Color.White)}},
+   colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg)
+  )},
+  bottomBar={NavigationBar(containerColor=Color(0xFF06152B),contentColor=Teal){
+   NavigationBarItem(selected=!settings,onClick={settings=false},icon={Text("⌂",fontSize=23.sp)},label={Text("Home")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=settings,onClick={settings=true},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+  }}
  ){pad->
-  Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal=14.dp, vertical=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-   Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF064B4B)),border=BorderStroke(1.dp,Teal),shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth()) {
-    Column(Modifier.fillMaxWidth().padding(15.dp)) {
-     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween,modifier=Modifier.fillMaxWidth()){
-      Column(Modifier.weight(1f)){Text(if(connected)"✓  Your TV is connected" else "Connect your TV",fontWeight=FontWeight.Bold,fontSize=19.sp);Text(if(host.isBlank())"Same Wi-Fi • Secure wireless ADB" else "$host  •  ${if(connected)"Connected" else status}",color=Color(0xFFB9D9E6),fontSize=13.sp)}
-      TextButton(onClick={expanded=!expanded}){Text(if(expanded)"Hide" else "Details")}
+  Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal=12.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
+   Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF064B4A)),border=BorderStroke(1.5.dp,Color(0xFF20E7A2)),shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){
+    Column(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=13.dp)){
+     Row(verticalAlignment=Alignment.CenterVertically){
+      Box(Modifier.size(43.dp).background(Color(0xFF3CEB45),RoundedCornerShape(50)),contentAlignment=Alignment.Center){Text("✓",fontSize=29.sp,fontWeight=FontWeight.Black,color=Color(0xFF063B30))}
+      Spacer(Modifier.width(12.dp))
+      Column(Modifier.weight(1f)){Text(if(connected)"Your TV is connected" else "Connect your TV",fontSize=18.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(if(host.isBlank())"Secure wireless ADB • Same Wi-Fi" else "$host  •  Android TV",fontSize=13.sp,color=Color(0xFFB6D5DD))}
+      TextButton(onClick={expanded=!expanded}){Text(if(expanded)"⌃" else "Details",color=Teal)}
      }
-     if(expanded){Text("IP address: ${host.ifBlank{"Not set"}}",fontSize=13.sp);Text("Connect port: ${port.ifBlank{"Not set"}}",fontSize=13.sp);Text("Pairing port: ${pairPort.ifBlank{"Not set"}}",fontSize=13.sp);Text("Wireless debugging must be enabled on the TV. Android requires user-approved pairing.",fontSize=12.sp,color=Color.LightGray)}
+     if(expanded){HorizontalDivider(color=Color(0xFF287E7D));Spacer(Modifier.height(5.dp));Text("IP: ${host.ifBlank{"Not set"}}     Connect port: ${port.ifBlank{"Not set"}}     Pairing port: ${pairPort.ifBlank{"Not set"}}",fontSize=12.sp,color=Color.White);Text("Enable Wireless debugging on the TV and approve secure pairing. TVPilot cannot enable it silently.",fontSize=11.sp,color=Color(0xFFBBD6E4))}
     }
    }
    if(settings){
-    PanelCard("Connection settings","Manual details are an advanced fallback. Android does not let apps silently enable debugging.") {
+    PanelCard("Connection settings","Advanced fallback • automatic discovery is not yet implemented"){
      OutlinedTextField(host,{host=it},label={Text("TV IP address")},singleLine=true,modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(pairPort,{pairPort=it.filter(Char::isDigit)},label={Text("Pairing port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f));OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Connect port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f))}
      OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
     }
-    PanelCard("About TVPilot","Created and owned by Sandeep Chandiok, with development and technical assistance from ChatGPT."){Text("TVPilot is a phone companion. It guides checks and sends approved commands over your TV's wireless ADB connection.")}
+    PanelCard("About TVPilot","Your TV. Your control."){Text("A phone companion for guided TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)}
    } else {
-    PanelCard("Remote Control","Everyday TV controls in one place"){
-     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")};RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")};RemoteButton("⌂ Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
-     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){RemoteButton("↑",Modifier.weight(1f)){run("input keyevent 19")};RemoteButton("↓",Modifier.weight(1f)){run("input keyevent 20")};RemoteButton("←",Modifier.weight(1f)){run("input keyevent 21")};RemoteButton("→",Modifier.weight(1f)){run("input keyevent 22")};RemoteButton("OK",Modifier.weight(1f)){run("input keyevent 66")}}
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Restart TV",Modifier.weight(1f)){restartConfirm=true}}
+    Row(horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.Top){
+     NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.weight(1.05f)){
+      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")};RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")}}
+      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
+      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true}}
+     }
+     NeonPanel("TV Health","Check & monitor",Color(0xFF20D9C9),Modifier.weight(1f)){
+      HealthTile("▦  RAM","Read live memory",Color(0xFF4CE8B4)){run("free -h")}
+      HealthTile("▤  Storage","Check free space",Color(0xFF37D9E7)){run("df -h")}
+      HealthTile("ⓘ  Device info","Android version",Color(0xFF48DCD2)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
+      HealthTile("ᛒ  Bluetooth","Service status",Color(0xFF4CE8B4)){run("dumpsys bluetooth_manager")}
+     }
     }
-    PanelCard("TV Health","Run a check and see its result below"){
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){RemoteButton("RAM",Modifier.weight(1f)){run("free -h")};RemoteButton("Storage",Modifier.weight(1f)){run("df -h")};RemoteButton("Device info",Modifier.weight(1f)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}}
-     RemoteButton("Bluetooth status",Modifier.fillMaxWidth()){run("dumpsys bluetooth_manager")}
+    NeonPanel("Help & Command Centre","Find solutions and run ADB commands",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
+     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      HelpTile("⚠","High memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
+      HelpTile("▤","Storage","Safe check",Color(0xFF38C9FF),Modifier.weight(1f)){run("df -h; echo 'VOLUMES'; sm list-volumes all")}
+      HelpTile("▦","Install","Session check",Color(0xFFB77BFF),Modifier.weight(1f)){run("dumpsys package | grep -A 18 'Active install sessions'")}
+     }
+     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      HelpTile("⚙","System","Read status",Color(0xFF45E9A3),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
+      HelpTile("›_","Bluetooth","Pairing check",Color(0xFF8F83FF),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
+      HelpTile("?","Launcher","Home check",Color(0xFF67C8FF),Modifier.weight(1f)){run("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")}
+     }
+     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      Text("Results appear below",fontSize=11.sp,color=Color(0xFFB9C7E4),modifier=Modifier.weight(1f))
+      OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){Text("▢ Copy")}
+      TextButton(onClick={settings=true}){Text("Connection ›")}
+     }
     }
-    PanelCard("Help & Command Centre","Choose a problem. Run its read-only ADB check inside TVPilot or copy the command."){
-     Guide("Slow or freezing TV","Checks RAM and the busiest processes.","free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15",{run(it)},{clip.setText(androidx.compose.ui.text.AnnotatedString(it))})
-     Guide("App stuck installing","Reads active package-install sessions; does not cancel installation.","dumpsys package | grep -A 18 'Active install sessions'",{run(it)},{clip.setText(androidx.compose.ui.text.AnnotatedString(it))})
-     Guide("Storage or USB issue","Lists free space and mounted volumes; does not format or change storage.","df -h; echo 'VOLUMES'; sm list-volumes all",{run(it)},{clip.setText(androidx.compose.ui.text.AnnotatedString(it))})
-     Guide("Bluetooth pairing issue","Reads Bluetooth service state without changing settings.","dumpsys bluetooth_manager",{run(it)},{clip.setText(androidx.compose.ui.text.AnnotatedString(it))})
-     Guide("Home screen / launcher issue","Identifies the current Home handler; does not change it.","cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME",{run(it)},{clip.setText(androidx.compose.ui.text.AnnotatedString(it))})
-     OutlinedTextField(customCommand,{customCommand=it},label={Text("Advanced custom ADB command")},modifier=Modifier.fillMaxWidth(),minLines=2)
-     Button(onClick={customConfirm=true},enabled=!busy&&customCommand.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Review & run custom command")}
+    NeonPanel("Quick Actions","Common safe checks • one tap",Color(0xFF258DDA),Modifier.fillMaxWidth()){
+     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      QuickTile("Clean TV","Cache check only",Color(0xFF087C65),Modifier.weight(1f)){output="Safety note: cache-only cleaning is not implemented yet. No data was changed."}
+      QuickTile("Restart","Requires approval",Color(0xFF79521B),Modifier.weight(1f)){restartConfirm=true}
+      QuickTile("Connectivity","Test ADB",Color(0xFF075C8B),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release")}
+      QuickTile("Manage Apps","Read-only list",Color(0xFF54328A),Modifier.weight(1f)){run("pm list packages -3")}
+     }
     }
-    PanelCard("Results","Latest response from your TV"){
-     Row(verticalAlignment=Alignment.CenterVertically){Text(status,fontWeight=FontWeight.Bold,color=Teal);if(busy){Spacer(Modifier.width(10.dp));CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)}}
-     Text(output,fontSize=12.sp,color=Color(0xFFD1E2EF))
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))},modifier=Modifier.weight(1f)){Text("Copy result")};OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))},modifier=Modifier.weight(1f)){Text("Copy output")}}
-    }
-    PanelCard("Quick Actions","Only verified safe actions will be one-tap"){
-     Text("Cache cleaning and app-management actions will be enabled only after TV-specific safety checks are implemented. No app data is cleared and no packages are removed in this build.",fontSize=12.sp,color=Color.LightGray)
+    NeonPanel("Latest Results","TVPilot command output",Color(0xFF25C7E8),Modifier.fillMaxWidth()){
+     Row(verticalAlignment=Alignment.CenterVertically){Text(status,fontWeight=FontWeight.Bold,color=Teal);if(busy){Spacer(Modifier.width(8.dp));CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)}}
+     Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=42.dp))
+     OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))},modifier=Modifier.align(Alignment.End)){Text("Copy results")}
     }
    }
-   Spacer(Modifier.height(8.dp))
+   Spacer(Modifier.height(5.dp))
   }
  }
  if(restartConfirm)AlertDialog(onDismissRequest={restartConfirm=false},title={Text("Restart TV?")},text={Text("This reboots the television. Continue only if you are sure.")},confirmButton={TextButton(onClick={restartConfirm=false;run("reboot")}){Text("Restart")}},dismissButton={TextButton(onClick={restartConfirm=false}){Text("Cancel")}})
@@ -156,3 +185,30 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
 @Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onClick:()->Unit){OutlinedButton(onClick=onClick,modifier=modifier.heightIn(min=48.dp),shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(6.dp)){Text(label,fontSize=12.sp)}}
 @Composable private fun Guide(title:String,desc:String,command:String,run:(String)->Unit,copy:(String)->Unit){Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF183550)),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,fontWeight=FontWeight.Bold);Text(desc,fontSize=12.sp,color=Color.LightGray);Text(command,fontSize=10.sp,color=Teal);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run(command)},modifier=Modifier.weight(1f)){Text("Run check")};OutlinedButton(onClick={copy(command)},modifier=Modifier.weight(1f)){Text("Copy command")}}}}}
+
+@Composable private fun NeonPanel(title:String,subtitle:String,glow:Color,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+ Card(modifier=modifier,shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102744)),border=BorderStroke(1.3.dp,glow)){
+  Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Text(title,fontWeight=FontWeight.ExtraBold,fontSize=16.sp,color=Color.White)
+   Text(subtitle,fontSize=11.sp,color=Color(0xFFB9D4EC))
+   content()
+  }
+ }
+}
+@Composable private fun HealthTile(title:String,desc:String,tint:Color,onClick:()->Unit){
+ Card(onClick=onClick,shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF08283B)),border=BorderStroke(1.dp,tint.copy(alpha=.45f))){
+  Column(Modifier.fillMaxWidth().padding(7.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=tint);Text(desc,fontSize=9.sp,color=Color(0xFFD4E4EF))}
+ }
+}
+@Composable private fun HelpTile(icon:String,title:String,sub:String,tint:Color,modifier:Modifier=Modifier,onClick:()->Unit){
+ Card(onClick=onClick,modifier=modifier.heightIn(min=82.dp),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF172E55)),border=BorderStroke(1.dp,tint.copy(alpha=.5f))){
+  Column(Modifier.fillMaxWidth().padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+   Text(icon,fontSize=21.sp,color=tint,fontWeight=FontWeight.Bold);Text(title,fontSize=10.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(sub,fontSize=8.sp,color=Color(0xFFB9CBE1))
+  }
+ }
+}
+@Composable private fun QuickTile(title:String,sub:String,tint:Color,modifier:Modifier=Modifier,onClick:()->Unit){
+ Card(onClick=onClick,modifier=modifier.heightIn(min=58.dp),shape=RoundedCornerShape(11.dp),colors=CardDefaults.cardColors(containerColor=tint),border=BorderStroke(1.dp,Color.White.copy(alpha=.25f))){
+  Column(Modifier.fillMaxWidth().padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(title,fontSize=10.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(sub,fontSize=8.sp,color=Color.White)}
+ }
+}
