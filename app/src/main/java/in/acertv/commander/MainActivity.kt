@@ -196,6 +196,8 @@ private fun PilotScreen(
                     icon = { Text("≡") }, label = { Text("Diagnostics") })
                 NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
                     icon = { Text("⚙") }, label = { Text("Settings") })
+                NavigationBarItem(selected = selectedTab == 5, onClick = { selectedTab = 5 },
+                    icon = { Text("✚") }, label = { Text("Help") })
             }
         }
     ) { padding ->
@@ -311,8 +313,37 @@ private fun PilotScreen(
                             modifier = Modifier.fillMaxWidth()) { Text("Copy output") }
                     }
                 }
+                5 -> {
+                    SectionCard("Guided troubleshooting", "Choose the problem. TVPilot explains a safe check and gives you a command to copy. It will not run repair commands for you.") {
+                        GuideCard("TV is slow or freezing",
+                            "A read-only snapshot of memory and active processes can help show whether RAM pressure is involved.",
+                            "free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15",
+                            onCopy = { clipboardManager.setText(androidx.compose.ui.text.AnnotatedString("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")) })
+                        GuideCard("Apps stuck on Installing or Pending",
+                            "This checks Android's active package-install sessions. It does not cancel or change an installation.",
+                            "dumpsys package | grep -A 18 'Active install sessions'",
+                            onCopy = { clipboardManager.setText(androidx.compose.ui.text.AnnotatedString("dumpsys package | grep -A 18 'Active install sessions'")) })
+                        GuideCard("Storage or USB drive problem",
+                            "This lists mounted storage and free space. Do not format or remove a drive based only on this output.",
+                            "df -h; echo 'VOLUMES'; sm list-volumes all",
+                            onCopy = { clipboardManager.setText(androidx.compose.ui.text.AnnotatedString("df -h; echo 'VOLUMES'; sm list-volumes all")) })
+                        GuideCard("Bluetooth will not pair",
+                            "This reads the Bluetooth service status. It does not toggle Bluetooth or forget paired devices.",
+                            "dumpsys bluetooth_manager",
+                            onCopy = { clipboardManager.setText(androidx.compose.ui.text.AnnotatedString("dumpsys bluetooth_manager")) })
+                        GuideCard("Home screen or launcher problem",
+                            "This asks Android which activity currently handles the Home action. It does not change your default launcher.",
+                            "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME",
+                            onCopy = { clipboardManager.setText(androidx.compose.ui.text.AnnotatedString("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")) })
+                    }
+                    SectionCard("How to use a check", "1. Tap Copy command. 2. Paste it into Bugjaeger or your ADB shell. 3. Run it and copy the result here to ChatGPT. We will interpret it before suggesting any change.") {
+                        Text("Start with one check only. Never run a command you do not understand. These checks are read-only; no fix is applied automatically.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 4 -> {
-                    SectionCard("Connection", "Manage your saved TV connection details.") {
+                    SectionCard("Connection", "Manage your saved TV connection details.")
                         Text(if (connected) "Connected to $host" else "Not currently connected")
                         OutlinedButton(onClick = { showConnectionSettings = !showConnectionSettings },
                             modifier = Modifier.fillMaxWidth()) {
@@ -415,4 +446,26 @@ private fun ActionButton(label: String, modifier: Modifier = Modifier, onClick: 
         shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, Color(0xFF345366)),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
     ) { Text(label, fontWeight = FontWeight.Medium) }
+}
+
+ 
+@Composable
+private fun GuideCard(title: String, explanation: String, command: String, onCopy: () -> Unit) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(explanation, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface) {
+                Text(command, modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) {
+                Text("Copy safe check")
+            }
+        }
+    }
 }
