@@ -177,7 +177,7 @@ private fun PilotScreen(
                 title = {
                     Column {
                         Text("TVPilot", fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                        Text("YOUR TV. YOUR CONTROL.", fontSize = 10.sp, letterSpacing = 1.5.sp,
+                        Text("GUIDED TV HELP • YOUR TV, YOUR CONTROL", fontSize = 10.sp, letterSpacing = 1.1.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
