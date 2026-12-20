@@ -21,6 +21,12 @@ TVPilot is a privacy-first Android companion for Android TV and Google TV. It he
 - Remote controls as a secondary convenience.
 - Custom app shortcuts.
 
+## Credits
+
+**Created and owned by Sandeep Chandiok.**
+
+Developed with technical and development assistance from ChatGPT, an AI assistant by OpenAI. ChatGPT is not an owner, account holder or legal partner of this project.
+
 ## Security and limitations
 
 The app uses `adb-kt` (Apache-2.0), a third-party ADB protocol library that has not been independently security-audited. Network access is used to connect to the TV over the local network. Do not expose Wireless Debugging to public networks.
