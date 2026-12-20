@@ -336,6 +336,17 @@ private fun PilotScreen(
                             "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME",
                             onCopy = { clipboardManager.setText(androidx.compose.ui.text.AnnotatedString("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")) })
                     }
+                    SectionCard("TVPilot safety levels", "Every action is classified before it is offered.") {
+                        Text("GREEN • One tap for safe checks and verified low-risk tasks. Cache cleaning must never clear app data. Lite debloating is allowed only for packages verified on this exact TV profile.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                        Text("AMBER • Before a change, explain exactly what changes, why it may help, possible side effects and how to reverse it. Ask for confirmation.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                        Text("RED • Ask about the device and intended outcome. Explain one risky step at a time, get separate confirmation, verify the result and stop if anything unexpected happens.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     SectionCard("How to use a check", "1. Tap Copy command. 2. Paste it into Bugjaeger or your ADB shell. 3. Run it and copy the result here to ChatGPT. We will interpret it before suggesting any change.") {
                         Text("Start with one check only. Never run a command you do not understand. These checks are read-only; no fix is applied automatically.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -343,7 +354,7 @@ private fun PilotScreen(
                     }
                 }
                 4 -> {
-                    SectionCard("Connection", "Manage your saved TV connection details.")
+                    SectionCard("Connection", "Manage your saved TV connection details.") {
                         Text(if (connected) "Connected to $host" else "Not currently connected")
                         OutlinedButton(onClick = { showConnectionSettings = !showConnectionSettings },
                             modifier = Modifier.fillMaxWidth()) {
@@ -368,6 +379,7 @@ private fun PilotScreen(
                         }
                         OutlinedButton(onClick = { connected = false; showConnectionSettings = true },
                             modifier = Modifier.fillMaxWidth()) { Text("Disconnect display") }
+                    }
                     }
                     SectionCard("Device actions", "Actions that affect the TV require confirmation.") {
                         OutlinedButton(onClick = { pendingRestart = true }, enabled = !busy,
