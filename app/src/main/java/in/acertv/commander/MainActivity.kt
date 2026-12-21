@@ -203,6 +203,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       HealthTile("ᛒ  Bluetooth","Service status",Color(0xFF4CE8B4)){run("dumpsys bluetooth_manager")}
      }
     }
+    }
     NeonPanel("Help & Command Centre","Find solutions and run ADB commands • View All",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
      Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
       HelpTile("⚠","Memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
