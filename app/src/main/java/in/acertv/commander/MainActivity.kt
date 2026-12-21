@@ -110,41 +110,93 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  val context=androidx.compose.ui.platform.LocalContext.current
  DisposableEffect(context) {
   val nsd=context.getSystemService(Context.NSD_SERVICE) as NsdManager
+  val resolving=mutableSetOf<String>()
+  val attempted=mutableSetOf<String>()
   var discovery: NsdManager.DiscoveryListener? = null
   val listener=object:NsdManager.DiscoveryListener {
-   override fun onStartDiscoveryFailed(serviceType:String,errorCode:Int) { status="Auto-discovery unavailable; use Advanced settings" }
+   override fun onStartDiscoveryFailed(serviceType:String,errorCode:Int) {
+    status="Auto-discovery unavailable; check Wi-Fi and use Settings"
+   }
    override fun onStopDiscoveryFailed(serviceType:String,errorCode:Int) {}
-   override fun onDiscoveryStarted(serviceType:String) { if(!connected) status="Searching for paired TV on this Wi-Fi…" }
+   override fun onDiscoveryStarted(serviceType:String) {
+    if(!connected) status="Searching for your paired TV on this Wi-Fi…"
+   }
    override fun onDiscoveryStopped(serviceType:String) {}
-   override fun onServiceLost(serviceInfo:NsdServiceInfo) { if(connected) { connected=false; status="TV connection lost; searching again…" } }
+   override fun onServiceLost(serviceInfo:NsdServiceInfo) {
+    val serviceId=serviceInfo.serviceName
+    resolving.remove(serviceId)
+    attempted.remove(serviceId)
+    if(connected) {
+     connected=false
+     status="TV left the network; searching for it again…"
+    }
+   }
    override fun onServiceFound(serviceInfo:NsdServiceInfo) {
     if(!serviceInfo.serviceType.contains("_adb-tls-connect",ignoreCase=true)) return
+    val serviceId=serviceInfo.serviceName
+    if(serviceId in resolving || serviceId in attempted) return
+    resolving.add(serviceId)
     try {
      nsd.resolveService(serviceInfo,object:NsdManager.ResolveListener {
-      override fun onResolveFailed(info:NsdServiceInfo,errorCode:Int) {}
+      override fun onResolveFailed(info:NsdServiceInfo,errorCode:Int) {
+       resolving.remove(serviceId)
+      }
       override fun onServiceResolved(info:NsdServiceInfo) {
+       resolving.remove(serviceId)
        val discoveredHost=info.host?.hostAddress ?: return
        val discoveredPort=info.port
-       host=discoveredHost;port=discoveredPort.toString();save(discoveredHost,pairPort,discoveredPort.toString())
+       if(discoveredPort !in 1..65535 || connected || busy) return
+       attempted.add(serviceId)
+       host=discoveredHost
+       port=discoveredPort.toString()
+       save(discoveredHost,pairPort,discoveredPort.toString())
        scope.launch {
-        if(busy)return@launch
-        busy=true;status="Reconnecting to paired TV…"
+        if(connected || busy) { attempted.remove(serviceId); return@launch }
+        busy=true
+        status="TV found • connecting securely…"
         try {
-         val r=withContext(Dispatchers.IO){AdbClient.connectTls(discoveredHost,discoveredPort,key).use{it.shell("free -h; echo STORAGE; df -h /data; echo DEVICE; getprop ro.product.model")}}
-         if(r.isSuccess){connected=true;status="Connected • automatic discovery";healthSummary=r.stdoutText;output=r.stdoutText}
-         else {connected=false;status="TV found, but secure ADB connection failed";output=r.stderrText}
-        } catch(t:Throwable){connected=false;status="TV found; reconnect failed";output=t.message ?: "Secure ADB connection failed"}
-        finally{busy=false}
+         val r=withContext(Dispatchers.IO) {
+          AdbClient.connectTls(discoveredHost,discoveredPort,key).use {
+           it.shell("free -h; echo STORAGE; df -h /data; echo DEVICE; getprop ro.product.model")
+          }
+         }
+         if(r.isSuccess) {
+          connected=true
+          status="Connected • automatic Wi-Fi ADB"
+          healthSummary=r.stdoutText
+          output=r.stdoutText
+         } else {
+          connected=false
+          status="TV found • pairing may be required"
+          output=r.stderrText.ifBlank {"Secure ADB connection was rejected. Pair TVPilot in Wireless debugging settings."}
+          scope.launch { delay(5000); attempted.remove(serviceId) }
+         }
+        } catch(t:Throwable) {
+         connected=false
+         status="TV found • reconnecting…"
+         output=(t.message ?: "Secure ADB connection failed") +
+          "\nCheck that Wireless debugging is enabled and this phone is already paired."
+         scope.launch { delay(5000); attempted.remove(serviceId) }
+        } finally {
+         busy=false
+        }
        }
       }
      })
-    } catch(_:Throwable) {}
+    } catch(_:Throwable) {
+     resolving.remove(serviceId)
+    }
    }
   }
   discovery=listener
-  try { nsd.discoverServices("_adb-tls-connect._tcp.",NsdManager.PROTOCOL_DNS_SD,listener) }
-  catch(_:Throwable) { status="Auto-discovery unavailable; use Advanced settings" }
-  onDispose { try { discovery?.let{nsd.stopServiceDiscovery(it)} } catch(_:Throwable){} }
+  try {
+   nsd.discoverServices("_adb-tls-connect._tcp.",NsdManager.PROTOCOL_DNS_SD,listener)
+  } catch(_:Throwable) {
+   status="Auto-discovery unavailable; use Settings for manual connection"
+  }
+  onDispose {
+   try { discovery?.let { nsd.stopServiceDiscovery(it) } } catch(_:Throwable) {}
+  }
  }
  Scaffold(
   containerColor=Bg,
