@@ -1,6 +1,9 @@
 package `in`.acertv.commander
 
 import android.os.Bundle
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
@@ -9,6 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -66,6 +71,9 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var output by remember{mutableStateOf("Your TV results will appear here.")}
  var healthSummary by remember{mutableStateOf("Waiting for TV connection…")}
  val scrollState= rememberScrollState()
+ val resultsRequester= remember { BringIntoViewRequester() }
+ var resultsExpanded by remember { mutableStateOf(false) }
+ var shellCommand by remember { mutableStateOf("") }
  var restartConfirm by remember{mutableStateOf(false)}
  var customConfirm by remember{mutableStateOf(false)}
  var customCommand by remember{mutableStateOf("")}
@@ -99,6 +107,45 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    }catch(t:Throwable){status="Pairing failed";output=t.message?: "Pairing error"}
    finally{busy=false}
   }
+ }
+ val context=androidx.compose.ui.platform.LocalContext.current
+ DisposableEffect(context) {
+  val nsd=context.getSystemService(Context.NSD_SERVICE) as NsdManager
+  var discovery: NsdManager.DiscoveryListener? = null
+  val listener=object:NsdManager.DiscoveryListener {
+   override fun onStartDiscoveryFailed(serviceType:String,errorCode:Int) { status="Auto-discovery unavailable; use Advanced settings" }
+   override fun onStopDiscoveryFailed(serviceType:String,errorCode:Int) {}
+   override fun onDiscoveryStarted(serviceType:String) { if(!connected) status="Searching for paired TV on this Wi-Fi…" }
+   override fun onDiscoveryStopped(serviceType:String) {}
+   override fun onServiceLost(serviceInfo:NsdServiceInfo) { if(connected) { connected=false; status="TV connection lost; searching again…" } }
+   override fun onServiceFound(serviceInfo:NsdServiceInfo) {
+    if(!serviceInfo.serviceType.contains("_adb-tls-connect",ignoreCase=true)) return
+    try {
+     nsd.resolveService(serviceInfo,object:NsdManager.ResolveListener {
+      override fun onResolveFailed(info:NsdServiceInfo,errorCode:Int) {}
+      override fun onServiceResolved(info:NsdServiceInfo) {
+       val discoveredHost=info.host?.hostAddress ?: return
+       val discoveredPort=info.port
+       host=discoveredHost;port=discoveredPort.toString();save(discoveredHost,pairPort,discoveredPort.toString())
+       scope.launch {
+        if(busy)return@launch
+        busy=true;status="Reconnecting to paired TV…"
+        try {
+         val r=withContext(Dispatchers.IO){AdbClient.connectTls(discoveredHost,discoveredPort,key).use{it.shell("free -h; echo STORAGE; df -h /data; echo DEVICE; getprop ro.product.model")}}
+         if(r.isSuccess){connected=true;status="Connected • automatic discovery";healthSummary=r.stdoutText;output=r.stdoutText}
+         else {connected=false;status="TV found, but secure ADB connection failed";output=r.stderrText}
+        } catch(t:Throwable){connected=false;status="TV found; reconnect failed";output=t.message ?: "Secure ADB connection failed"}
+        finally{busy=false}
+       }
+      }
+     })
+    } catch(_:Throwable) {}
+   }
+  }
+  discovery=listener
+  try { nsd.discoverServices("_adb-tls-connect._tcp.",NsdManager.PROTOCOL_DNS_SD,listener) }
+  catch(_:Throwable) { status="Auto-discovery unavailable; use Advanced settings" }
+  onDispose { try { discovery?.let{nsd.stopServiceDiscovery(it)} } catch(_:Throwable){} }
  }
  Scaffold(
   containerColor=Bg,
@@ -150,11 +197,21 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true}}
      }
      NeonPanel("TV Health","LIVE • auto-refresh every 10 seconds • tap to view results",Color(0xFF20D9C9),Modifier.weight(1f)){
-      Card(onClick={scope.launch{scrollState.animateScrollTo(scrollState.maxValue)}},colors=CardDefaults.cardColors(containerColor=Color(0xFF06384A)),shape=RoundedCornerShape(10.dp),border=BorderStroke(1.dp,Teal)) { Column(Modifier.fillMaxWidth().padding(7.dp)){Text(if(connected)"LIVE TV READINGS" else "Connect to show live readings",fontSize=10.sp,fontWeight=FontWeight.Bold,color=Teal);Text(healthSummary,fontSize=9.sp,color=Color.White,maxLines=5)} }
+      Card(onClick={scope.launch{resultsExpanded=true;resultsRequester.bringIntoView()}},colors=CardDefaults.cardColors(containerColor=Color(0xFF06384A)),shape=RoundedCornerShape(10.dp),border=BorderStroke(1.dp,Teal)) { Column(Modifier.fillMaxWidth().padding(7.dp)){Text(if(connected)"LIVE TV READINGS" else "Connect to show live readings",fontSize=10.sp,fontWeight=FontWeight.Bold,color=Teal);Text(healthSummary,fontSize=9.sp,color=Color.White,maxLines=5)} }
       HealthTile("▦  RAM","Read live memory",Color(0xFF4CE8B4)){run("free -h")}
       HealthTile("▤  Storage","Check free space",Color(0xFF37D9E7)){run("df -h")}
       HealthTile("ⓘ  Device info","Android version",Color(0xFF48DCD2)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
       HealthTile("ᛒ  Bluetooth","Service status",Color(0xFF4CE8B4)){run("dumpsys bluetooth_manager")}
+     }
+    }
+    NeonPanel("Latest Results","Tap to expand or collapse command output",Color(0xFF25C7E8),Modifier.fillMaxWidth().bringIntoViewRequester(resultsRequester)){
+     Row(Modifier.fillMaxWidth().clickable { resultsExpanded=!resultsExpanded },verticalAlignment=Alignment.CenterVertically){
+      Text("Latest Results  •  $status",fontWeight=FontWeight.Bold,color=Teal,modifier=Modifier.weight(1f))
+      if(busy){CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)} else Text(if(resultsExpanded)"⌃" else "⌄",color=Teal,fontSize=20.sp)
+     }
+     if(resultsExpanded){
+      Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=42.dp))
+      OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))},modifier=Modifier.align(Alignment.End)){Text("Copy results")}
      }
     }
     NeonPanel("Help & Command Centre","Find solutions and run ADB commands",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
@@ -167,10 +224,10 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       HelpTile("›_","Bluetooth","Pairing check",Color(0xFF8F83FF),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
       HelpTile("?","Launcher","Home check",Color(0xFF67C8FF),Modifier.weight(1f)){run("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")}
      }
+     OutlinedTextField(shellCommand,{shellCommand=it},label={Text("ADB shell command")},placeholder={Text("Enter a command to run on your TV")},singleLine=true,modifier=Modifier.fillMaxWidth())
      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      Text("Results appear below",fontSize=11.sp,color=Color(0xFFB9C7E4),modifier=Modifier.weight(1f))
-      OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){Text("▢ Copy")}
-      TextButton(onClick={settings=true}){Text("Connection ›")}
+      Button(onClick={if(shellCommand.isNotBlank())customConfirm=true},enabled=!busy && shellCommand.isNotBlank(),modifier=Modifier.weight(1f)){Text("Run in TVPilot")}
+      OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){Text("Copy results")}
      }
     }
     NeonPanel("Quick Actions","Common safe checks • one tap",Color(0xFF258DDA),Modifier.fillMaxWidth()){
@@ -181,11 +238,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       QuickTile("Manage Apps","View installed apps",Color(0xFF54328A),Modifier.weight(1f)){run("pm list packages -3 | sort")}
      }
     }
-    NeonPanel("Latest Results","TVPilot command output • tap TV Health to jump here",Color(0xFF25C7E8),Modifier.fillMaxWidth()){
-     Row(verticalAlignment=Alignment.CenterVertically){Text(status,fontWeight=FontWeight.Bold,color=Teal);if(busy){Spacer(Modifier.width(8.dp));CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)}}
-     Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=42.dp))
-     OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))},modifier=Modifier.align(Alignment.End)){Text("Copy results")}
-    }
+
    }
    Spacer(Modifier.height(5.dp))
   }
