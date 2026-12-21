@@ -130,7 +130,14 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
     }
-    PanelCard("About TVPilot","Your TV. Your control."){Text("A phone companion for guided TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)}
+    PanelCard("About TVPilot","Your TV. Your control.") {
+     Text("Version 0.5.1",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
+     Text("Created by Sandeep Chandiok",fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+     Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
+     Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
+     Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
+    }
    } else {
     Row(horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.Top){
      NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.weight(1.05f)){
