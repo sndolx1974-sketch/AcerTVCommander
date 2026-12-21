@@ -189,17 +189,27 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
     }
    } else {
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
-     NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.weight(1.08f)){
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")};RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")};RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Power",Modifier.weight(1f)){restartConfirm=true};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true};RemoteButton("More",Modifier.weight(1f)){settings=true}}
-     }
-     NeonPanel("TV Health","Check & monitor your TV",Color(0xFF20D9C9),Modifier.weight(1f)){
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+     NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.fillMaxWidth()){
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+       RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")}
+       RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")}
+       RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")}
+       RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}
+      }
+      Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+       RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")}
+       RemoteButton("Power",Modifier.weight(1f)){restartConfirm=true}
+       RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true}
+       RemoteButton("More",Modifier.weight(1f)){settings=true}
+      }
+     }
+     NeonPanel("TV Health","Check & monitor your TV",Color(0xFF20D9C9),Modifier.fillMaxWidth()){
+      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
        HealthTile("▦ RAM","Tap to read memory",Color(0xFF4CE8B4),Modifier.weight(1f)){run("free -h")}
        HealthTile("▤ Storage","Check free space",Color(0xFF37D9E7),Modifier.weight(1f)){run("df -h /data")}
       }
-      Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
        HealthTile("ⓘ Device","Android version",Color(0xFF48DCD2),Modifier.weight(1f)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
        HealthTile("ᛒ Bluetooth","Service status",Color(0xFF4CE8B4),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
       }
