@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -71,7 +69,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var output by remember{mutableStateOf("Your TV results will appear here.")}
  var healthSummary by remember{mutableStateOf("Waiting for TV connection…")}
  val scrollState= rememberScrollState()
- val resultsRequester= remember { BringIntoViewRequester() }
  var resultsExpanded by remember { mutableStateOf(false) }
  var shellCommand by remember { mutableStateOf("") }
  var restartConfirm by remember{mutableStateOf(false)}
@@ -175,7 +172,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     }
    }
    if(settings){
-    PanelCard("Connection settings","Advanced fallback • automatic discovery is not yet implemented"){
+    PanelCard("Connection settings","Wireless ADB discovery • manual fallback available"){
      OutlinedTextField(host,{host=it},label={Text("TV IP address")},singleLine=true,modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(pairPort,{pairPort=it.filter(Char::isDigit)},label={Text("Pairing port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f));OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Connect port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f))}
      OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
@@ -196,25 +193,17 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
       Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true}}
      }
-     NeonPanel("TV Health","LIVE • auto-refresh every 10 seconds • tap to view results",Color(0xFF20D9C9),Modifier.weight(1f)){
-      Card(onClick={scope.launch{resultsExpanded=true;resultsRequester.bringIntoView()}},colors=CardDefaults.cardColors(containerColor=Color(0xFF06384A)),shape=RoundedCornerShape(10.dp),border=BorderStroke(1.dp,Teal)) { Column(Modifier.fillMaxWidth().padding(7.dp)){Text(if(connected)"LIVE TV READINGS" else "Connect to show live readings",fontSize=10.sp,fontWeight=FontWeight.Bold,color=Teal);Text(healthSummary,fontSize=9.sp,color=Color.White,maxLines=5)} }
-      HealthTile("▦  RAM","Read live memory",Color(0xFF4CE8B4)){run("free -h")}
-      HealthTile("▤  Storage","Check free space",Color(0xFF37D9E7)){run("df -h")}
+     NeonPanel("TV Health","Live readings • tap a tile to refresh",Color(0xFF20D9C9),Modifier.weight(1f)){
+      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      HealthTile("▦  RAM","Tap to read memory",Color(0xFF4CE8B4)){run("free -h")}
+      HealthTile("▤  Storage","Check free space",Color(0xFF37D9E7)){run("df -h /data")}
+     }
+     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
       HealthTile("ⓘ  Device info","Android version",Color(0xFF48DCD2)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
       HealthTile("ᛒ  Bluetooth","Service status",Color(0xFF4CE8B4)){run("dumpsys bluetooth_manager")}
      }
     }
-    NeonPanel("Latest Results","Tap to expand or collapse command output",Color(0xFF25C7E8),Modifier.fillMaxWidth().bringIntoViewRequester(resultsRequester)){
-     Row(Modifier.fillMaxWidth().clickable { resultsExpanded=!resultsExpanded },verticalAlignment=Alignment.CenterVertically){
-      Text("Latest Results  •  $status",fontWeight=FontWeight.Bold,color=Teal,modifier=Modifier.weight(1f))
-      if(busy){CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)} else Text(if(resultsExpanded)"⌃" else "⌄",color=Teal,fontSize=20.sp)
-     }
-     if(resultsExpanded){
-      Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=42.dp))
-      OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))},modifier=Modifier.align(Alignment.End)){Text("Copy results")}
-     }
-    }
-    NeonPanel("Help & Command Centre","Find solutions and run ADB commands",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
+    NeonPanel("Help & Command Centre","Find solutions and run ADB commands • View All",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
       HelpTile("⚠","High memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
       HelpTile("▤","Storage","Safe check",Color(0xFF38C9FF),Modifier.weight(1f)){run("df -h; echo 'VOLUMES'; sm list-volumes all")}
@@ -224,9 +213,31 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       HelpTile("›_","Bluetooth","Pairing check",Color(0xFF8F83FF),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
       HelpTile("?","Launcher","Home check",Color(0xFF67C8FF),Modifier.weight(1f)){run("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")}
      }
+     Card(
+      modifier=Modifier.fillMaxWidth().clickable { resultsExpanded=!resultsExpanded },
+      shape=RoundedCornerShape(14.dp),
+      colors=CardDefaults.cardColors(containerColor=Color(0xFF06172B)),
+      border=BorderStroke(1.dp,Color(0xFF287AA4))
+     ){
+      Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("›",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Color(0xFF39E89A))
+        Text(if(output=="Your TV results will appear here.")"Results will appear here…" else output.lines().firstOrNull().orEmpty().take(72),
+         fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.weight(1f),maxLines=1)
+        OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){
+         Text("▢ Copy",fontSize=11.sp)
+        }
+       }
+       if(resultsExpanded){
+        HorizontalDivider(color=Color(0xFF287AA4))
+        Text("Latest Results • $status",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Teal)
+        Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=42.dp))
+       }
+      }
+     }
      OutlinedTextField(shellCommand,{shellCommand=it},label={Text("ADB shell command")},placeholder={Text("Enter a command to run on your TV")},singleLine=true,modifier=Modifier.fillMaxWidth())
      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      Button(onClick={if(shellCommand.isNotBlank())customConfirm=true},enabled=!busy && shellCommand.isNotBlank(),modifier=Modifier.weight(1f)){Text("Run in TVPilot")}
+      Button(onClick={if(shellCommand.isNotBlank()){customCommand=shellCommand.trim();customConfirm=true}},enabled=!busy && shellCommand.isNotBlank(),modifier=Modifier.weight(1f)){Text("Run in TVPilot")}
       OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){Text("Copy results")}
      }
     }
