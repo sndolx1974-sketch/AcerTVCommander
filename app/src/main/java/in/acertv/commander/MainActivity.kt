@@ -187,67 +187,57 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
     }
    } else {
-    Row(horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.Top){
-     NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.weight(1.05f)){
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")};RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")}}
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true}}
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
+     NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.weight(1.08f)){
+      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")};RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")};RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
+      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Mute",Modifier.weight(1f)){run("input keyevent 164")};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true};RemoteButton("More",Modifier.weight(1f)){settings=true}}
      }
-     NeonPanel("TV Health","Live readings • tap a tile to refresh",Color(0xFF20D9C9),Modifier.weight(1f)){
-      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-      HealthTile("▦  RAM","Tap to read memory",Color(0xFF4CE8B4)){run("free -h")}
-      HealthTile("▤  Storage","Check free space",Color(0xFF37D9E7)){run("df -h /data")}
+     NeonPanel("TV Health","Check & monitor your TV",Color(0xFF20D9C9),Modifier.weight(1f)){
+      Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+       HealthTile("▦ RAM","Tap to read memory",Color(0xFF4CE8B4),Modifier.weight(1f)){run("free -h")}
+       HealthTile("▤ Storage","Check free space",Color(0xFF37D9E7),Modifier.weight(1f)){run("df -h /data")}
+      }
+      Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+       HealthTile("ⓘ Device Info","Android version",Color(0xFF48DCD2),Modifier.weight(1f)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
+       HealthTile("ᛒ Bluetooth","Service status",Color(0xFF4CE8B4),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
+      }
      }
-     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-      HealthTile("ⓘ  Device info","Android version",Color(0xFF48DCD2)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
-      HealthTile("ᛒ  Bluetooth","Service status",Color(0xFF4CE8B4)){run("dumpsys bluetooth_manager")}
-     }
-    }
     }
     NeonPanel("Help & Command Centre","Find solutions and run ADB commands • View All",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
-     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-      HelpTile("⚠","Memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
-      HelpTile("▤","Storage","Safe check",Color(0xFF38C9FF),Modifier.weight(1f)){run("df -h; echo 'VOLUMES'; sm list-volumes all")}
-      HelpTile("▦","Install","Session",Color(0xFFB77BFF),Modifier.weight(1f)){run("dumpsys package | grep -A 18 'Active install sessions'")}
-      HelpTile("ᛒ","Bluetooth","Pairing",Color(0xFF8F83FF),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
-      HelpTile("?","Launcher","Home check",Color(0xFF67C8FF),Modifier.weight(1f)){run("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")}
-     }
-     Card(
-      modifier=Modifier.fillMaxWidth().clickable { resultsExpanded=!resultsExpanded },
-      shape=RoundedCornerShape(14.dp),
-      colors=CardDefaults.cardColors(containerColor=Color(0xFF06172B)),
-      border=BorderStroke(1.dp,Color(0xFF287AA4))
-     ){
-      Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Text("›",fontSize=24.sp,fontWeight=FontWeight.Bold,color=Color(0xFF39E89A))
-        Text(if(output=="Your TV results will appear here.")"Results will appear here…" else output.lines().firstOrNull().orEmpty().take(72),
-         fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.weight(1f),maxLines=1)
-        OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){
-         Text("▢ Copy",fontSize=11.sp)
+      Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+       HelpTile("⚠","Memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
+       HelpTile("▤","Clear Cache","Safe",Color(0xFF38C9FF),Modifier.weight(1f)){run("pm trim-caches 1G")}
+       HelpTile("▦","Force Stop","Choose app",Color(0xFFB77BFF),Modifier.weight(1f)){output="Force Stop is an AMBER action. Select a specific app in Manage Apps before proceeding.";resultsExpanded=true}
+       HelpTile("⚙","Check System","Read-only",Color(0xFF4CE8B4),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release; df -h /data; free -h")}
+       HelpTile("›_","Custom ADB","Command",Color(0xFF67C8FF),Modifier.weight(1f)){resultsExpanded=true}
+      }
+      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       Card(modifier=Modifier.weight(1f).clickable{resultsExpanded=!resultsExpanded},shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF06172B)),border=BorderStroke(1.dp,Color(0xFF287AA4))){
+        Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+         Text("›",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Color(0xFF39E89A))
+         Text(if(output=="Your TV results will appear here.")"Results will appear here…" else output.lines().firstOrNull().orEmpty().take(64),fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.weight(1f),maxLines=1)
         }
        }
-       if(resultsExpanded){
-        HorizontalDivider(color=Color(0xFF287AA4))
-        Text("Latest Results • $status",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Teal)
-        Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=42.dp))
+       OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){Text("▢ Copy",fontSize=11.sp)}
+      }
+      if(resultsExpanded){
+       Text("Latest Results • $status",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Teal)
+       Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=30.dp))
+       OutlinedTextField(shellCommand,{shellCommand=it},label={Text("ADB shell command")},placeholder={Text("Enter a command to run on your TV")},singleLine=true,modifier=Modifier.fillMaxWidth())
+       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Button(onClick={if(shellCommand.isNotBlank()){customCommand=shellCommand.trim();customConfirm=true}},enabled=!busy && shellCommand.isNotBlank(),modifier=Modifier.weight(1f)){Text("Run in TVPilot")}
+        OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){Text("Copy results")}
        }
       }
      }
-     OutlinedTextField(shellCommand,{shellCommand=it},label={Text("ADB shell command")},placeholder={Text("Enter a command to run on your TV")},singleLine=true,modifier=Modifier.fillMaxWidth())
-     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      Button(onClick={if(shellCommand.isNotBlank()){customCommand=shellCommand.trim();customConfirm=true}},enabled=!busy && shellCommand.isNotBlank(),modifier=Modifier.weight(1f)){Text("Run in TVPilot")}
-      OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))}){Text("Copy results")}
+    NeonPanel("Quick Actions","Common tasks, one tap",Color(0xFF258DDA),Modifier.fillMaxWidth()){
+      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+       QuickTile("Clean TV","Cache only",Color(0xFF087C65),Modifier.weight(1f)){run("pm trim-caches 1G")}
+       QuickTile("Restart TV","Requires approval",Color(0xFF79521B),Modifier.weight(1f)){restartConfirm=true}
+       QuickTile("Connectivity","Check ADB",Color(0xFF075C8B),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release")}
+       QuickTile("Manage Apps","View installed",Color(0xFF54328A),Modifier.weight(1f)){run("pm list packages -3 | sort")}
+      }
      }
-    }
-    NeonPanel("Quick Actions","Common safe checks • one tap",Color(0xFF258DDA),Modifier.fillMaxWidth()){
-     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-      QuickTile("Clear Cache","Cache only • no app data",Color(0xFF087C65),Modifier.weight(1f)){run("pm trim-caches 1G")}
-      QuickTile("Restart","Requires approval",Color(0xFF79521B),Modifier.weight(1f)){restartConfirm=true}
-      QuickTile("Connectivity","Test ADB",Color(0xFF075C8B),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release")}
-      QuickTile("Manage Apps","View installed apps",Color(0xFF54328A),Modifier.weight(1f)){run("pm list packages -3 | sort")}
-     }
-    }
 
    }
    Spacer(Modifier.height(5.dp))
