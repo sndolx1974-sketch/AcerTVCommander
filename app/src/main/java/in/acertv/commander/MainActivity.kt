@@ -159,7 +159,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       HelpTile("▦","Install","Session check",Color(0xFFB77BFF),Modifier.weight(1f)){run("dumpsys package | grep -A 18 'Active install sessions'")}
      }
      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-      HelpTile("⚙","System","Read status",Color(0xFF45E9A3),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
       HelpTile("›_","Bluetooth","Pairing check",Color(0xFF8F83FF),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
       HelpTile("?","Launcher","Home check",Color(0xFF67C8FF),Modifier.weight(1f)){run("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")}
      }
