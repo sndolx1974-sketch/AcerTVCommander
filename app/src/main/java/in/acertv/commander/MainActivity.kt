@@ -190,7 +190,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Top){
      NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.weight(1.08f)){
       Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")};RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")};RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
-      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Mute",Modifier.weight(1f)){run("input keyevent 164")};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true};RemoteButton("More",Modifier.weight(1f)){settings=true}}
+      Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Power",Modifier.weight(1f)){restartConfirm=true};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true};RemoteButton("More",Modifier.weight(1f)){settings=true}}
      }
      NeonPanel("TV Health","Check & monitor your TV",Color(0xFF20D9C9),Modifier.weight(1f)){
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -198,7 +198,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
        HealthTile("▤ Storage","Check free space",Color(0xFF37D9E7),Modifier.weight(1f)){run("df -h /data")}
       }
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-       HealthTile("ⓘ Device Info","Android version",Color(0xFF48DCD2),Modifier.weight(1f)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
+       HealthTile("ⓘ Device","Android version",Color(0xFF48DCD2),Modifier.weight(1f)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
        HealthTile("ᛒ Bluetooth","Service status",Color(0xFF4CE8B4),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
       }
      }
@@ -248,7 +248,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
 }
 
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
-@Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onClick:()->Unit){OutlinedButton(onClick=onClick,modifier=modifier.heightIn(min=48.dp),shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(6.dp)){Text(label,fontSize=12.sp)}}
+@Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onClick:()->Unit){OutlinedButton(onClick=onClick,modifier=modifier.height(52.dp),shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=1.dp,vertical=4.dp)){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip)}}
 @Composable private fun Guide(title:String,desc:String,command:String,run:(String)->Unit,copy:(String)->Unit){Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF183550)),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,fontWeight=FontWeight.Bold);Text(desc,fontSize=12.sp,color=Color.LightGray);Text(command,fontSize=10.sp,color=Teal);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run(command)},modifier=Modifier.weight(1f)){Text("Run check")};OutlinedButton(onClick={copy(command)},modifier=Modifier.weight(1f)){Text("Copy command")}}}}}
 
 @Composable private fun NeonPanel(title:String,subtitle:String,glow:Color,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
@@ -266,14 +266,14 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  }
 }
 @Composable private fun HelpTile(icon:String,title:String,sub:String,tint:Color,modifier:Modifier=Modifier,onClick:()->Unit){
- Card(onClick=onClick,modifier=modifier.heightIn(min=82.dp),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF172E55)),border=BorderStroke(1.dp,tint.copy(alpha=.5f))){
-  Column(Modifier.fillMaxWidth().padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+ Card(onClick=onClick,modifier=modifier.height(98.dp),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF172E55)),border=BorderStroke(1.dp,tint.copy(alpha=.5f))){
+  Column(Modifier.fillMaxSize().padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
    Text(icon,fontSize=21.sp,color=tint,fontWeight=FontWeight.Bold);Text(title,fontSize=10.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(sub,fontSize=8.sp,color=Color(0xFFB9CBE1))
   }
  }
 }
 @Composable private fun QuickTile(title:String,sub:String,tint:Color,modifier:Modifier=Modifier,onClick:()->Unit){
- Card(onClick=onClick,modifier=modifier.heightIn(min=58.dp),shape=RoundedCornerShape(11.dp),colors=CardDefaults.cardColors(containerColor=tint),border=BorderStroke(1.dp,Color.White.copy(alpha=.25f))){
-  Column(Modifier.fillMaxWidth().padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(title,fontSize=10.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(sub,fontSize=8.sp,color=Color.White)}
+ Card(onClick=onClick,modifier=modifier.height(76.dp),shape=RoundedCornerShape(11.dp),colors=CardDefaults.cardColors(containerColor=tint),border=BorderStroke(1.dp,Color.White.copy(alpha=.25f))){
+  Column(Modifier.fillMaxSize().padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text(title,fontSize=9.sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=2,softWrap=true,textAlign=TextAlign.Center);Text(sub,fontSize=7.sp,color=Color.White,maxLines=2,textAlign=TextAlign.Center)}
  }
 }
