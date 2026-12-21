@@ -260,8 +260,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
  }
 }
-@Composable private fun HealthTile(title:String,desc:String,tint:Color,onClick:()->Unit){
- Card(onClick=onClick,shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF08283B)),border=BorderStroke(1.dp,tint.copy(alpha=.45f))){
+@Composable private fun HealthTile(title:String,desc:String,tint:Color,modifier:Modifier=Modifier,onClick:()->Unit){
+ Card(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF08283B)),border=BorderStroke(1.dp,tint.copy(alpha=.45f))){
   Column(Modifier.fillMaxWidth().padding(7.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=tint);Text(desc,fontSize=9.sp,color=Color(0xFFD4E4EF))}
  }
 }
