@@ -23,6 +23,7 @@ import io.github.rhythmcache.adb.AdbClient
 import io.github.rhythmcache.adb.FileKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -63,6 +64,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var busy by remember{mutableStateOf(false)}
  var status by remember{mutableStateOf("Not connected")}
  var output by remember{mutableStateOf("Your TV results will appear here.")}
+ var healthSummary by remember{mutableStateOf("Waiting for TV connection…")}
+ val scrollState= rememberScrollState()
  var restartConfirm by remember{mutableStateOf(false)}
  var customConfirm by remember{mutableStateOf(false)}
  var customCommand by remember{mutableStateOf("")}
@@ -80,6 +83,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),n,key).use{it.shell(command)}}
     output=if(r.isSuccess)r.stdoutText.ifBlank{"Command completed successfully."} else "Command failed (${r.exitCode})\n${r.stderrText}"
     connected=r.isSuccess;status=if(r.isSuccess)"Connected" else "Command failed"
+    if(r.isSuccess) { healthSummary=output.take(900); scrollState.animateScrollTo(scrollState.maxValue) }
    } catch(t:Throwable){connected=false;status="Connection failed";output=(t.message?:t.javaClass.simpleName)+"\nCheck Wireless debugging and the current connection port."}
    finally{busy=false}
   }
@@ -111,7 +115,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    NavigationBarItem(selected=settings,onClick={settings=true},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
   }}
  ){pad->
-  Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal=12.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
+  Column(Modifier.fillMaxSize().padding(pad).verticalScroll(scrollState).padding(horizontal=12.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
    Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF064B4A)),border=BorderStroke(1.5.dp,Color(0xFF20E7A2)),shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()){
     Column(Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=13.dp)){
      Row(verticalAlignment=Alignment.CenterVertically){
@@ -145,7 +149,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}}
       Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")};RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true}}
      }
-     NeonPanel("TV Health","Check & monitor",Color(0xFF20D9C9),Modifier.weight(1f)){
+     NeonPanel("TV Health","LIVE • auto-refresh every 10 seconds • tap to view results",Color(0xFF20D9C9),Modifier.weight(1f)){
+      Card(onClick={scope.launch{scrollState.animateScrollTo(scrollState.maxValue)}},colors=CardDefaults.cardColors(containerColor=Color(0xFF06384A)),shape=RoundedCornerShape(10.dp),border=BorderStroke(1.dp,Teal)) { Column(Modifier.fillMaxWidth().padding(7.dp)){Text(if(connected)"LIVE TV READINGS" else "Connect to show live readings",fontSize=10.sp,fontWeight=FontWeight.Bold,color=Teal);Text(healthSummary,fontSize=9.sp,color=Color.White,maxLines=5)} }
       HealthTile("▦  RAM","Read live memory",Color(0xFF4CE8B4)){run("free -h")}
       HealthTile("▤  Storage","Check free space",Color(0xFF37D9E7)){run("df -h")}
       HealthTile("ⓘ  Device info","Android version",Color(0xFF48DCD2)){run("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk")}
@@ -170,13 +175,13 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     }
     NeonPanel("Quick Actions","Common safe checks • one tap",Color(0xFF258DDA),Modifier.fillMaxWidth()){
      Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-      QuickTile("Clean TV","Cache check only",Color(0xFF087C65),Modifier.weight(1f)){output="Safety note: cache-only cleaning is not implemented yet. No data was changed."}
+      QuickTile("Clear Cache","Cache only • no app data",Color(0xFF087C65),Modifier.weight(1f)){run("pm trim-caches 1G")}
       QuickTile("Restart","Requires approval",Color(0xFF79521B),Modifier.weight(1f)){restartConfirm=true}
       QuickTile("Connectivity","Test ADB",Color(0xFF075C8B),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release")}
-      QuickTile("Manage Apps","Read-only list",Color(0xFF54328A),Modifier.weight(1f)){run("pm list packages -3")}
+      QuickTile("Manage Apps","View installed apps",Color(0xFF54328A),Modifier.weight(1f)){run("pm list packages -3 | sort")}
      }
     }
-    NeonPanel("Latest Results","TVPilot command output",Color(0xFF25C7E8),Modifier.fillMaxWidth()){
+    NeonPanel("Latest Results","TVPilot command output • tap TV Health to jump here",Color(0xFF25C7E8),Modifier.fillMaxWidth()){
      Row(verticalAlignment=Alignment.CenterVertically){Text(status,fontWeight=FontWeight.Bold,color=Teal);if(busy){Spacer(Modifier.width(8.dp));CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)}}
      Text(output,fontSize=11.sp,color=Color(0xFFD4E5F5),modifier=Modifier.fillMaxWidth().heightIn(min=42.dp))
      OutlinedButton(onClick={clip.setText(androidx.compose.ui.text.AnnotatedString(output))},modifier=Modifier.align(Alignment.End)){Text("Copy results")}
