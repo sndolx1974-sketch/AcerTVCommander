@@ -204,13 +204,11 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
     }
     NeonPanel("Help & Command Centre","Find solutions and run ADB commands • View All",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
-     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-      HelpTile("⚠","High memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
+     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+      HelpTile("⚠","Memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
       HelpTile("▤","Storage","Safe check",Color(0xFF38C9FF),Modifier.weight(1f)){run("df -h; echo 'VOLUMES'; sm list-volumes all")}
-      HelpTile("▦","Install","Session check",Color(0xFFB77BFF),Modifier.weight(1f)){run("dumpsys package | grep -A 18 'Active install sessions'")}
-     }
-     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-      HelpTile("›_","Bluetooth","Pairing check",Color(0xFF8F83FF),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
+      HelpTile("▦","Install","Session",Color(0xFFB77BFF),Modifier.weight(1f)){run("dumpsys package | grep -A 18 'Active install sessions'")}
+      HelpTile("ᛒ","Bluetooth","Pairing",Color(0xFF8F83FF),Modifier.weight(1f)){run("dumpsys bluetooth_manager")}
       HelpTile("?","Launcher","Home check",Color(0xFF67C8FF),Modifier.weight(1f)){run("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")}
      }
      Card(
