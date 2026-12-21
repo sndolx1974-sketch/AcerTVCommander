@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
  }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:String,save:(String,String,String)->Unit,keyFile:File) {
  var host by remember{mutableStateOf(initialHost)}
