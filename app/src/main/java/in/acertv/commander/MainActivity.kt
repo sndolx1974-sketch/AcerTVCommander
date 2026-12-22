@@ -214,7 +214,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   topBar={TopAppBar(
    title={Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
     Box(Modifier.size(46.dp).background(Color(0xFF073B69),RoundedCornerShape(13.dp)).border(1.dp,Color(0xFF19BCEB),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("✓",fontSize=31.sp,fontWeight=FontWeight.Black,color=Color(0xFF5BFA67))}
-    Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=27.sp,color=Color.White);Text("Control • Diagnose • Fix",fontSize=12.sp,color=Color(0xFFB8D9F5))}
+    Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=27.sp,color=Color.White);Text("Control, Diagnose & FIX – Google/Android TV",fontSize=11.sp,color=Color(0xFFB8D9F5))}
    }},
    actions={IconButton(onClick={settings=!settings}){Text("⚙",fontSize=25.sp,color=Color.White)}},
    colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg)
@@ -245,9 +245,14 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
     }
-    PanelCard("About TVPilot","Your TV. Your control.") {
+    PanelCard("About TVPilot","Control, Diagnose & FIX – Google/Android TV") {
      Text("Version 0.6.0",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
+     Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
+     OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
+     OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
+     OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Launcher troubleshooting & restore")}
+     OutlinedButton(onClick={helpDialog="donate"},modifier=Modifier.fillMaxWidth()){Text("Donate for app development")}
      Text("Created by Sandeep Chandiok",fontSize=12.sp,fontWeight=FontWeight.SemiBold)
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
@@ -359,6 +364,31 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  }},confirmButton={TextButton(onClick={ramDialog=false;customCommand="pm trim-caches 1G";customConfirm=true},enabled=!ramLoading){Text("Clear cache")}},dismissButton={Row{if(ramTotalKb>0 && ramAvailableKb*100/ramTotalKb<25)TextButton(onClick={ramDialog=false;helpDialog="force"}){Text("Review background apps")};TextButton(onClick={ramDialog=false}){Text("Close")}}})
  if(restartConfirm)AlertDialog(onDismissRequest={restartConfirm=false},title={Text("Restart TV?")},text={Text("This reboots the television. Continue only if you are sure.")},confirmButton={TextButton(onClick={restartConfirm=false;run("reboot")}){Text("Restart")}},dismissButton={TextButton(onClick={restartConfirm=false}){Text("Cancel")}})
  if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
+ if(helpDialog=="models") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Search your TV model")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+  Text("Compatibility depends on Android version, firmware, Wireless debugging and manufacturer restrictions. Brand support does not guarantee every model.")
+  Text("CONFIRMED IN USER TESTING",fontWeight=FontWeight.Bold,color=Color(0xFF4CE8B4)); Text("Acer R4G • Android 14 • Realtek • 2 GB RAM (ADB pairing and core diagnostics)")
+  Text("LIKELY COMPATIBLE",fontWeight=FontWeight.Bold,color=Color(0xFFFFC36B)); Text("Google-certified Android TV / Google TV devices running Android 8.0 or later with Wireless debugging support.")
+  Text("UNVERIFIED",fontWeight=FontWeight.Bold,color=Color.LightGray); Text("Other Android-based TV boxes and non-certified devices. Some may lack Wireless debugging or compatible ADB services.")
+  Text("Search by brand/model: use the device details check in TV Health, then compare the exact model and Android version. Compatibility reports can be added as devices are tested.",fontSize=12.sp)
+ }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+ if(helpDialog=="launchers") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Ad-free launcher options")},text={Column(Modifier.heightIn(max=390.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+  val uri=androidx.compose.ui.platform.LocalUriHandler.current
+  Text("Launchers replace the home-screen experience; they do not remove advertisements inside streaming apps. Install only from the official project source and test Home-button behaviour before changing defaults.")
+  Text("Plume Launcher • You are using this on your Acer R4G. Treat this as user-reported use, not a guarantee for every firmware.")
+  TextButton(onClick={uri.openUri("https://github.com/aradhyas8/Plume_Launcher/releases")}){Text("Plume official releases")}
+  Text("Projectivy Launcher • Customisable home screen; verify compatibility with your TV firmware.")
+  TextButton(onClick={uri.openUri("https://projectivy.app/")}){Text("Projectivy official website")}
+  Text("FLauncher • Open-source alternative; check the project release and device support.")
+  TextButton(onClick={uri.openUri("https://github.com/flauncher/flauncher")}){Text("FLauncher official project")}
+  Text("Installation: download from the official source, allow installation for that source if Android asks, install, open the launcher, test navigation and Home. Only then choose it as default if the TV offers that option. Keep the stock launcher and setup wizard enabled.")
+ }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+ if(helpDialog=="troubleshoot") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Launcher troubleshooting & restore")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+  Text("If the launcher does not open: use TV Settings → Apps → See all apps → your launcher → Open, or clear its cache (not its data) and retry.")
+  Text("If the Home button returns to the stock launcher: check the TV's Home app/default launcher setting if available. Some firmware does not permit replacing it.")
+  Text("To restore: open Settings → Apps → Default apps / Home app and select the stock launcher. If the TV still boots normally, do not disable the stock launcher or setup wizard. Keep a working recovery route before experimenting.")
+  Text("Safety warning: disabling the stock launcher or setup wizard can cause a boot loop. TVPilot will not disable either automatically.")
+ }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+ if(helpDialog=="donate") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Support TVPilot development")},text={Text("TVPilot is free. Donations are voluntary and do not unlock features. UPI, GitHub Sponsors and another donation link will appear here once the project owner supplies the verified payment details. No payment link or UPI ID is configured yet.")},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="memory") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Memory check")},text={Text("RAM and swap totals and available memory.\nArea: memory subsystem • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="system") AlertDialog(onDismissRequest={helpDialog=""},title={Text("System check")},text={Text("TV model, Android version, internal storage and uptime.\nArea: system and storage • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("printf 'DEVICE '; getprop ro.product.model; printf 'ANDROID '; getprop ro.build.version.release; df -h /data; uptime")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="force") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Force Stop • choose app")},text={Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())) {
