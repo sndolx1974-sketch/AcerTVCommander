@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -262,8 +263,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
      NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.fillMaxWidth()){
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-       RemoteButton("Vol −",Modifier.weight(1f),{run("input keyevent --longpress 25",scrollToResults=false)}){run("input keyevent 25",scrollToResults=false)}
-       RemoteButton("Vol +",Modifier.weight(1f),{run("input keyevent --longpress 24",scrollToResults=false)}){run("input keyevent 24",scrollToResults=false)}
+       RemoteButton("Vol −",Modifier.weight(1f),{run("input keyevent 25",scrollToResults=false)}){run("input keyevent 25",scrollToResults=false)}
+       RemoteButton("Vol +",Modifier.weight(1f),{run("input keyevent 24",scrollToResults=false)}){run("input keyevent 24",scrollToResults=false)}
        RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")}
        RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}
       }
@@ -424,8 +425,22 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
 }
 
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
-@OptIn(ExperimentalFoundationApi::class)
-@Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){Surface(onClick=onClick,onLongClick=onLongClick,modifier=modifier.height(52.dp),shape=RoundedCornerShape(13.dp),color=Color(0xFF102A43),border=BorderStroke(1.dp,Color(0xFF35D8D0))){Box(contentAlignment=Alignment.Center){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}}}
+@Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){
+ var heldLong by remember { mutableStateOf(false) }
+ Box(modifier=modifier.height(52.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102A43)).border(1.dp,Color(0xFF35D8D0),RoundedCornerShape(13.dp)).pointerInput(onClick,onLongClick){
+  detectTapGestures(onPress={
+   heldLong=false
+   val repeatJob=launch {
+    delay(450)
+    heldLong=true
+    while(true){onLongClick?.invoke();delay(130)}
+   }
+   val released=tryAwaitRelease()
+   repeatJob.cancel()
+   if(released && !heldLong) onClick()
+  })
+ },contentAlignment=Alignment.Center){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}
+}
 @Composable private fun Guide(title:String,desc:String,command:String,run:(String)->Unit,copy:(String)->Unit){Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF183550)),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,fontWeight=FontWeight.Bold);Text(desc,fontSize=12.sp,color=Color.LightGray);Text(command,fontSize=10.sp,color=Teal);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run(command)},modifier=Modifier.weight(1f)){Text("Run check")};OutlinedButton(onClick={copy(command)},modifier=Modifier.weight(1f)){Text("Copy command")}}}}}
 
 @Composable private fun NeonPanel(title:String,subtitle:String,glow:Color,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
