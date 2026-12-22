@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import io.github.rhythmcache.adb.AdbClient
 import io.github.rhythmcache.adb.FileKeyProvider
 import kotlinx.coroutines.Dispatchers
@@ -485,6 +486,10 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
+     Spacer(Modifier.height(8.dp))
+     Text("Support TVPilot development • optional",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Image(painter=painterResource(id=R.drawable.project_support_qr),contentDescription="Optional UPI donation QR code",modifier=Modifier.fillMaxWidth().heightIn(max=300.dp).padding(horizontal=24.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+     Text("Scan with any supported UPI app • UPI: schandiok81@okicici",fontSize=11.sp,color=Color(0xFFB9D4EC),textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
     }
    } else if(appsScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
