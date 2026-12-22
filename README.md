@@ -45,7 +45,11 @@ If Wireless debugging is unavailable, some TV firmware may expose legacy network
 
 ## Donations
 
-TVPilot is free to use. A verified donation QR/payment destination will be added after the project owner supplies and confirms the genuine details. Do not send money to unofficial payment details.
+TVPilot is free to use. Donations are voluntary and do not unlock features or provide paid functionality. To support independent development, scan the Google Pay / UPI QR below. The QR is for Sandeep Chandiok; no UPI ID is displayed in the app or README.
+
+![Google Pay donation QR](assets/donations/google-pay-qr.png)
+
+Thank you for supporting independent development.
 
 ## Build
 
