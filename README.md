@@ -41,6 +41,12 @@ The app must be built and tested on a real phone and TV before being treated as 
 4. Return to the Wireless debugging screen and enter the separate connection port.
 5. Tap Connect.
 
+If Wireless debugging is unavailable, some TV firmware may expose legacy network ADB when USB debugging is enabled. This is not supported on every TV and is not the same as physical USB-cable ADB. Legacy network ADB is unencrypted: use it only on a trusted private Wi-Fi network, never expose it to the internet, and turn debugging off when finished. The app also provides a custom-command interface; review commands carefully because they can change or damage the TV.
+
+## Donations
+
+TVPilot is free to use. A verified donation QR/payment destination will be added after the project owner supplies and confirms the genuine details. Do not send money to unofficial payment details.
+
 ## Build
 
 The GitHub Actions workflow builds the debug APK with Java 17 and Android SDK 35. The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
