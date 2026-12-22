@@ -95,6 +95,10 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var ramLoading by remember{mutableStateOf(false)}
  var ramTotalKb by remember{mutableStateOf(0L)}
  var ramAvailableKb by remember{mutableStateOf(0L)}
+ var ramSwapTotalKb by remember{mutableStateOf(0L)}
+ var ramSwapFreeKb by remember{mutableStateOf(0L)}
+ var ramUpdatedAt by remember{mutableStateOf("Not yet measured")}
+ var ramLastError by remember{mutableStateOf("")}
  var ramAssessment by remember{mutableStateOf("Not checked")}
  var foregroundPackage by remember{mutableStateOf("")}
  var forceStopApps by remember{mutableStateOf(listOf<String>())}
@@ -201,6 +205,45 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
  }
 
+ suspend fun refreshRam(silent:Boolean) {
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null) { if(!silent) output="Connect or pair your TV before checking memory."; return }
+  if(busy || ramLoading) return
+  ramLoading=true
+  try {
+   val r=withContext(Dispatchers.IO) {
+    (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use {
+     it.shell("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo; dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1")
+    }
+   }
+   if(r.isSuccess) {
+    val txt=r.stdoutText
+    ramTotalKb=Regex("MemTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+    ramAvailableKb=Regex("MemAvailable:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+    ramSwapTotalKb=Regex("SwapTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+    ramSwapFreeKb=Regex("SwapFree:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+    foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty()
+    val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
+    ramAssessment=when { ramTotalKb==0L -> "Unable to assess"; pct<10 -> "RED • Very low available memory"; pct<25 -> "AMBER • Limited memory headroom"; else -> "GREEN • Memory headroom available" }
+    ramUpdatedAt=android.text.format.DateFormat.format("HH:mm:ss",System.currentTimeMillis()).toString()
+    ramLastError=""
+    if(!silent) { output="RAM: ${ramAvailableKb/1024} MB available of ${ramTotalKb/1024} MB (${pct}%). Swap: ${ramSwapTotalKb/1024} MB total. $ramAssessment"; status="RAM health updated" }
+   } else {
+    ramLastError=r.stderrText.ifBlank { "TV did not return memory information." }
+    if(!silent) { output=ramLastError; status="RAM check failed" }
+   }
+  } catch(t:Throwable) {
+   if(t is java.util.concurrent.CancellationException) throw t
+   ramLastError=t.message?:t.javaClass.simpleName
+   if(!silent) { output=ramLastError; status="RAM check failed" }
+  } finally { ramLoading=false }
+ }
+ LaunchedEffect(connected,host,port,legacyTcp) {
+  if(connected) {
+   refreshRam(true)
+   while(true) { delay(15000); refreshRam(true) }
+  }
+ }
  LaunchedEffect(appsScreen) { if(appsScreen && tvApps.isEmpty() && !loadingApps) loadTvApps() }
 
  val context=androidx.compose.ui.platform.LocalContext.current
@@ -411,8 +454,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.7.0",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
-     Text("INSTALLATION CAUTION: For this test APK, uninstall the previous TVPilot version before installing this build. Uninstalling clears TVPilot settings and its saved ADB pairing key; you will need to pair your TV again.",fontSize=12.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
+     Text("Version 0.7.1",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("INSTALLATION: Try installing this build over your existing TVPilot version first. If Android reports a signature conflict or refuses the update, uninstall the older test build and reinstall. Uninstalling clears TVPilot settings and its saved ADB pairing key; you will need to pair your TV again.",fontSize=12.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
@@ -475,20 +518,10 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
      NeonPanel("TV Health","Check & monitor your TV",Color(0xFF20D9C9),Modifier.fillMaxWidth()){
       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-       HealthTile("▦ RAM","Tap for RAG assessment",Color(0xFF4CE8B4),Modifier.weight(1f)){
- ramDialog=true;ramLoading=true
- scope.launch { try {
-  val r=withContext(Dispatchers.IO){(if(legacyTcp) AdbClient.connectTcp(host.trim(),port.toInt(),key) else AdbClient.connectTls(host.trim(),port.toInt(),key)).use{it.shell("grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1")}}
-  if(r.isSuccess){val txt=r.stdoutText
-   ramTotalKb=Regex("MemTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
-   ramAvailableKb=Regex("MemAvailable:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
-   foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty()
-   val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
-   ramAssessment=when{ramTotalKb==0L->"Unable to assess";pct<10->"RED • Critical memory pressure";pct<25->"AMBER • Memory getting low";else->"GREEN • Memory headroom available"}
-   output="RAM: ${ramAvailableKb/1024} MB available of ${ramTotalKb/1024} MB ($pct%). $ramAssessment"
-  }else{ramAssessment="Unable to read RAM";output=r.stderrText}
- }catch(t:Throwable){ramAssessment="Connection or read failed";output=t.message?:"RAM check failed"}finally{ramLoading=false} }
-}
+       HealthTile("▦ RAM",if(ramTotalKb>0) "${ramAvailableKb/1024} MB available • live" else "Live RAM • tap for details",Color(0xFF4CE8B4),Modifier.weight(1f)){
+        ramDialog=true
+        scope.launch { refreshRam(false) }
+       }
        HealthTile("▤ Storage","Check free space",Color(0xFF37D9E7),Modifier.weight(1f)){run("df -h /data")}
       }
       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -560,14 +593,21 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   Text("Security reminder",fontWeight=FontWeight.Bold,color=Color(0xFFFFC36B))
   Text("Only pair with your own TV on a trusted network. Never share the six-digit pairing code. You can turn Wireless debugging OFF when finished; automatic reconnection will then stop.")
  }},confirmButton={TextButton(onClick={pairingGuide=false}){Text("Got it")}})
- if(ramDialog) AlertDialog(onDismissRequest={ramDialog=false},title={Text("TV Health • RAM assessment")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-  if(ramLoading)CircularProgressIndicator()
-  val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
-  val tint=when{ramTotalKb==0L->Color.LightGray;pct<10->Color(0xFFFF5252);pct<25->Color(0xFFFFC247);else->Color(0xFF4CE8B4)}
-  Text(ramAssessment,fontWeight=FontWeight.Bold,color=tint)
-  if(ramTotalKb>0){Text("Available: ${ramAvailableKb/1024} MB of ${ramTotalKb/1024} MB ($pct%)");Text("Used: ${(ramTotalKb-ramAvailableKb).coerceAtLeast(0)/1024} MB")}else Text("RAM readings are not available yet.")
-  if(pct<25 && ramTotalKb>0)Text("Recommended: trim reclaimable cache first. If memory remains low, review background apps. The detected foreground app and known launchers are excluded.",fontSize=12.sp)
- }},confirmButton={TextButton(onClick={ramDialog=false;customCommand="pm trim-caches 1G";customConfirm=true},enabled=!ramLoading){Text("Clear cache")}},dismissButton={Row{if(ramTotalKb>0 && ramAvailableKb*100/ramTotalKb<25)TextButton(onClick={ramDialog=false;helpDialog="force"}){Text("Review background apps")};TextButton(onClick={ramDialog=false}){Text("Close")}}})
+ if(ramDialog) AlertDialog(onDismissRequest={ramDialog=false},title={Text("TV Health • Live RAM")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   if(ramLoading)LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+   val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
+   val tint=when{ramTotalKb==0L->Color.LightGray;pct<10->Color(0xFFFF5252);pct<25->Color(0xFFFFC247);else->Color(0xFF4CE8B4)}
+   Text(ramAssessment,fontWeight=FontWeight.Bold,color=tint)
+   if(ramTotalKb>0){
+    Text("Available: ${ramAvailableKb/1024} MB of ${ramTotalKb/1024} MB ($pct%)")
+    Text("In use (approx.): ${(ramTotalKb-ramAvailableKb).coerceAtLeast(0)/1024} MB")
+    Text("Swap: ${(ramSwapTotalKb-ramSwapFreeKb).coerceAtLeast(0)/1024} MB used of ${ramSwapTotalKb/1024} MB")
+   } else Text("RAM readings are not available yet.")
+   Text("Last updated: $ramUpdatedAt • refreshes every 15 seconds while connected.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+   Text("TVPilot estimate based on Linux memory readings; Android's own memory-management decisions may differ.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+   if(ramLastError.isNotBlank())Text("Latest reading issue: $ramLastError",fontSize=11.sp,color=Color(0xFFFFC36B))
+   if(pct<25 && ramTotalKb>0)Text("If memory remains low, review background apps individually. Stopped apps may restart; avoid repeatedly force-stopping essential services.",fontSize=12.sp)
+  }},confirmButton={TextButton(onClick={scope.launch { refreshRam(false) }},enabled=!ramLoading){Text("Refresh now")}},dismissButton={Row{if(ramTotalKb>0 && ramAvailableKb*100/ramTotalKb<25)TextButton(onClick={ramDialog=false;helpDialog="force"}){Text("Review apps")};TextButton(onClick={ramDialog=false}){Text("Close")}}})
  if(restartConfirm)AlertDialog(onDismissRequest={restartConfirm=false},title={Text("Restart TV?")},text={Text("This reboots the television. Continue only if you are sure.")},confirmButton={TextButton(onClick={restartConfirm=false;run("reboot")}){Text("Restart")}},dismissButton={TextButton(onClick={restartConfirm=false}){Text("Cancel")}})
  appDetailTarget?.let { app ->
   AlertDialog(onDismissRequest={appDetailTarget=null},title={Text(app.name)},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){

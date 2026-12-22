@@ -21,10 +21,10 @@ TVPilot is a privacy-first Android phone companion for Android TV and Google TV.
 - Automatic discovery of the separate connection port after pairing.
 - Secure reconnection using the app's own locally stored ADB key while Wireless Debugging remains enabled.
 - Manual IP/port entry only as a fallback.
-- Read-only device, RAM, storage and Bluetooth diagnostics.
+- Read-only device, RAM, storage and Bluetooth diagnostics, with live RAM and swap readings refreshed every 15 seconds while connected.
 - Dedicated Apps screen that discovers TV launcher apps, searches package IDs, launches selected apps and shows package details.
 - Standalone optional project-support QR screen in Settings → About, separate from the scrollable Read Me dialog.
-- About includes an installation caution for test APKs: uninstalling an older debug build clears saved settings and the ADB pairing key, so the TV must be paired again.
+- About advises trying an in-place update first; uninstall only if Android reports a signature conflict, because uninstalling clears saved settings and the ADB pairing key.
 - Launcher guide links: [Projectivy official website](https://projectivylauncher.com/) and [Google Play](https://play.google.com/store/apps/details?id=com.spocky.projengmenu); [FLauncher official GitLab project](https://gitlab.com/flauncher/flauncher) and [Google Play](https://play.google.com/store/apps/details?id=me.efesser.flauncher).
 - Force-stop is restricted to individually confirmed user-installed apps; system apps and launchers are protected. Cache cleaning never clears app data.
 
@@ -61,7 +61,7 @@ Automatic discovery depends on the TV and Wi-Fi router allowing local DNS-SD/mDN
 
 ## Build
 
-Current source version: **0.7.0** (version code 18). The GitHub Actions workflow builds a debug APK with Java 17 and Android SDK 35. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/debug/app-debug.apk.
+Current source version: **0.7.1** (version code 19). The GitHub Actions workflow builds a debug APK with Java 17 and Android SDK 35. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/debug/app-debug.apk.
 
 ## Design principle
 
