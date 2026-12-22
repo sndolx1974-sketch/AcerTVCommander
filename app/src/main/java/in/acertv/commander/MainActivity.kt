@@ -7,11 +7,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -34,7 +30,6 @@ import io.github.rhythmcache.adb.FileKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -431,25 +426,15 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
 
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
 @Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){
-  var heldLong by remember { mutableStateOf(false) }
-  Box(modifier=modifier.height(52.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102A43)).border(1.dp,Color(0xFF35D8D0),RoundedCornerShape(13.dp)).pointerInput(onClick,onLongClick){
-   awaitEachGesture {
-    awaitFirstDown()
-    heldLong=false
-    coroutineScope {
-     val repeatJob=onLongClick?.let { action -> launch {
-      delay(450)
-      heldLong=true
-      while(true){action();delay(130)}
-     } }
-     val released=waitForUpOrCancellation()
-     repeatJob?.cancel()
-     if(released!=null && !heldLong) onClick()
-    }
-   }
-  },contentAlignment=Alignment.Center){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}
- },contentAlignment=Alignment.Center){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}
-}
+  Box(
+   modifier=modifier.height(52.dp)
+    .clip(RoundedCornerShape(13.dp))
+    .background(Color(0xFF102A43))
+    .border(1.dp,Color(0xFF35D8D0),RoundedCornerShape(13.dp))
+    .combinedClickable(onClick=onClick,onLongClick=onLongClick),
+   contentAlignment=Alignment.Center
+  ){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}
+ }
 @Composable private fun Guide(title:String,desc:String,command:String,run:(String)->Unit,copy:(String)->Unit){Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF183550)),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,fontWeight=FontWeight.Bold);Text(desc,fontSize=12.sp,color=Color.LightGray);Text(command,fontSize=10.sp,color=Teal);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run(command)},modifier=Modifier.weight(1f)){Text("Run check")};OutlinedButton(onClick={copy(command)},modifier=Modifier.weight(1f)){Text("Copy command")}}}}}
 
 @Composable private fun NeonPanel(title:String,subtitle:String,glow:Color,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
