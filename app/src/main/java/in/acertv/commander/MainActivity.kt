@@ -251,8 +251,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       }
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
        RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")}
-       RemoteButton("Power",Modifier.weight(1f)){restartConfirm=true}
-       RemoteButton("Restart",Modifier.weight(1f)){restartConfirm=true}
+       RemoteButton("Power",Modifier.weight(1f)){run("input keyevent 26")}
        RemoteButton("More",Modifier.weight(1f)){settings=true}
       }
      }
@@ -270,7 +269,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     NeonPanel("Help & Command Centre","Find solutions and run ADB commands • View All",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
        HelpTile("⚠","Memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
-       HelpTile("▤","Clear Cache","Safe",Color(0xFF38C9FF),Modifier.weight(1f)){run("pm trim-caches 1G")}
        HelpTile("▦","Force Stop","Choose app",Color(0xFFB77BFF),Modifier.weight(1f)){output="Force Stop is an AMBER action. Select a specific app in Manage Apps before proceeding.";resultsExpanded=true}
        HelpTile("⚙","Check System","Read-only",Color(0xFF4CE8B4),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release; df -h /data; free -h")}
        HelpTile("›_","Custom ADB","Command",Color(0xFF67C8FF),Modifier.weight(1f)){resultsExpanded=true}
