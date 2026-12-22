@@ -430,13 +430,13 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  Box(modifier=modifier.height(52.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102A43)).border(1.dp,Color(0xFF35D8D0),RoundedCornerShape(13.dp)).pointerInput(onClick,onLongClick){
   detectTapGestures(onPress={
    heldLong=false
-   val repeatJob=launch {
+   val repeatJob=onLongClick?.let { action -> launch {
     delay(450)
     heldLong=true
-    while(true){onLongClick?.invoke();delay(130)}
-   }
+    while(true){action();delay(130)}
+   } }
    val released=tryAwaitRelease()
-   repeatJob.cancel()
+   repeatJob?.cancel()
    if(released && !heldLong) onClick()
   })
  },contentAlignment=Alignment.Center){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}
