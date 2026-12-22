@@ -8,6 +8,7 @@ on:
       - feature/tvpilot-guided-help
       - release/tvpilot-v0.4.0
       - feature/tvpilot-v0.5-dashboard
+      - security/release-readiness
   workflow_dispatch:
 
 permissions:
