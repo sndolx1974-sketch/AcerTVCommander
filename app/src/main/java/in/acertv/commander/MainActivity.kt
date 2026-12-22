@@ -7,9 +7,6 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -72,7 +69,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var pin by remember{mutableStateOf("")}
  var expanded by remember{mutableStateOf(false)}
  var settings by remember{mutableStateOf(false)}
- var qrScreen by remember{mutableStateOf(false)}
  var pairingGuide by remember{mutableStateOf(false)}
  var paired by remember{mutableStateOf(false)}
  var legacyTcp by remember{mutableStateOf(false)}
@@ -417,13 +413,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     }
    }
    if(settings){
-    if(qrScreen){
-     PanelCard("Project support QR code","Optional support for continued TVPilot development"){
-      Text("Scan this code with your payment app if you wish to support the project. Support is entirely optional.",fontSize=13.sp,color=Color(0xFFB9D4EC))
-      Image(painter=painterResource(id=R.drawable.tvpilot_qr),contentDescription="Optional TVPilot project support QR code",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().height(280.dp).padding(12.dp))
-      OutlinedButton(onClick={qrScreen=false},modifier=Modifier.fillMaxWidth()){Text("Back to About")}
-     }
-    } else {
     PanelCard("Connect your TV","Automatic Wi-Fi discovery • TV approval required"){
      Text(pairingDiscoveryStatus,fontSize=12.sp,color=if(pairingServiceFound)Color(0xFF4CE8B4) else Color(0xFFB9D4EC))
      if(pairingServiceFound){
@@ -454,12 +443,11 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.7.1",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("Version 0.7.2",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("INSTALLATION: Try installing this build over your existing TVPilot version first. If Android reports a signature conflict or refuses the update, uninstall the older test build and reinstall. Uninstalling clears TVPilot settings and its saved ADB pairing key; you will need to pair your TV again.",fontSize=12.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
-     OutlinedButton(onClick={qrScreen=true},modifier=Modifier.fillMaxWidth()){Text("Project support QR code")}
      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
      OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Launcher troubleshooting & restore")}
@@ -467,7 +455,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
-    }
     }
    } else if(appsScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
