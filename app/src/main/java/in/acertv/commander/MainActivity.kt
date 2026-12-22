@@ -481,6 +481,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
      OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Launcher troubleshooting & restore")}
      Text("Created by Sandeep Chandiok",fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+      Text("UPI: schandiok81@okicici",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
@@ -665,6 +666,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   Text("ADB keys are stored in this app's private storage. Pairing codes are temporary and are not saved. Compatibility and available ADB features depend on TV brand, model and firmware. Review custom commands before running them.")
   Text("Credits",fontWeight=FontWeight.Bold,color=Teal)
   Text("Created and owned by Sandeep Chandiok. Development and technical assistance by ChatGPT.")
+   Text("UPI: schandiok81@okicici")
  }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="models") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Search your TV model")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
   Text("Compatibility depends on Android version, firmware, Wireless debugging and manufacturer restrictions. Brand support does not guarantee every model.")
