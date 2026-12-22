@@ -72,6 +72,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var pin by remember{mutableStateOf("")}
  var expanded by remember{mutableStateOf(false)}
  var settings by remember{mutableStateOf(false)}
+ var qrScreen by remember{mutableStateOf(false)}
  var pairingGuide by remember{mutableStateOf(false)}
  var paired by remember{mutableStateOf(false)}
  var legacyTcp by remember{mutableStateOf(false)}
@@ -373,6 +374,13 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     }
    }
    if(settings){
+    if(qrScreen){
+     PanelCard("Project support QR code","Optional support for continued TVPilot development"){
+      Text("Scan this code with your payment app if you wish to support the project. Support is entirely optional.",fontSize=13.sp,color=Color(0xFFB9D4EC))
+      Image(painter=painterResource(id=R.drawable.tvpilot_qr),contentDescription="Optional TVPilot project support QR code",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().height(280.dp).padding(12.dp))
+      OutlinedButton(onClick={qrScreen=false},modifier=Modifier.fillMaxWidth()){Text("Back to About")}
+     }
+    } else {
     PanelCard("Connect your TV","Automatic Wi-Fi discovery • TV approval required"){
      Text(pairingDiscoveryStatus,fontSize=12.sp,color=if(pairingServiceFound)Color(0xFF4CE8B4) else Color(0xFFB9D4EC))
      if(pairingServiceFound){
@@ -407,6 +415,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
+     OutlinedButton(onClick={qrScreen=true},modifier=Modifier.fillMaxWidth()){Text("Project support QR code")}
      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
      OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Launcher troubleshooting & restore")}
@@ -414,6 +423,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
+    }
     }
    } else if(appsScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -582,9 +592,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   Text("Privacy and limits",fontWeight=FontWeight.Bold,color=Teal)
   Text("ADB keys are stored in this app's private storage. Pairing codes are temporary and are not saved. Compatibility and available ADB features depend on TV brand, model and firmware. Review custom commands before running them.")
   Text("Credits",fontWeight=FontWeight.Bold,color=Teal)
-  Text("Optional project support",fontWeight=FontWeight.Bold,color=Teal)
-  Text("If you would like to support continued development, scan this QR code with your payment app. Support is entirely optional.",fontSize=12.sp)
-  Image(painter=painterResource(id=R.drawable.tvpilot_qr),contentDescription="Optional TVPilot project support QR code",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().height(176.dp))
   Text("Created and owned by Sandeep Chandiok. Development and technical assistance by ChatGPT.")
  }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="models") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Search your TV model")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
