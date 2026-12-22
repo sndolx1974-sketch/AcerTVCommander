@@ -25,7 +25,7 @@ TVPilot is a privacy-first Android phone companion for Android TV and Google TV.
 - Read-only device, RAM, storage and Bluetooth diagnostics, with live RAM and swap readings refreshed every 15 seconds while connected.
 - Dedicated Apps screen that lists only user-installed apps with TV launcher activities, launches them directly and shows package details.
 - Recently Used apps are saved on the phone and remain listed across TVPilot restarts. The list updates when TVPilot is connected and its memory monitor observes the foreground app; it does not track usage while TVPilot is closed.
-- Optional project-support QR is displayed in this GitHub README only; it has been removed from the app to keep the About screen stable.
+- Optional project-support QR is displayed in this GitHub README; support is voluntary and does not unlock features.
 - Build #128 (v0.7.3) was produced with a temporary CI signing key. It cannot update an existing TVPilot installation signed with a different key; installing it may require uninstalling the existing app, which clears app settings and the saved ADB pairing key. Each separately generated CI build uses a different temporary key and may also require uninstalling the prior build.
 - Launcher guide links: [Projectivy official website](https://projectivylauncher.com/) and [Google Play](https://play.google.com/store/apps/details?id=com.spocky.projengmenu); [FLauncher official GitLab project](https://gitlab.com/flauncher/flauncher) and [Google Play](https://play.google.com/store/apps/details?id=me.efesser.flauncher).
 - Force-stop is restricted to individually confirmed user-installed apps; system apps and launchers are protected. Cache cleaning never clears app data.
@@ -69,13 +69,12 @@ Current source version: **0.7.3** (version code 21; **Build #128**, green GitHub
 
 TVPilot remains lightweight, local-first and non-root. It guides users through checks and explains suggested actions; the user approves and performs changes. Destructive actions must be clearly labelled and confirmed. Plume and other user-selected launchers are not modified.
 
-
 ## Optional project support
 
-Support is entirely optional and is a voluntary contribution to the project. Scan the Google Pay QR below to support **Sandeep Chandiok**. There are no paid or locked features; TVPilot's features are not conditional on donating. You can also copy the UPI ID below if scanning is not convenient.
+Support for TVPilot development is entirely voluntary. Donations are appreciated but never required to install, use, or access any feature. **No features are locked, and donating does not unlock additional functionality.**
 
-![Google Pay QR for optional project support](assets/project-support-qr.png)
+![Support TVPilot Development — scan to pay with any UPI app](assets/project-support-qr.png)
 
 **UPI ID:** `schandiok81@okicici`
 
-Thank you for supporting TVPilot and its continued development.
+Thank you for supporting independent development.
