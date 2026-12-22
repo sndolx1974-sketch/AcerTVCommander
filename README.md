@@ -26,7 +26,7 @@ TVPilot is a privacy-first Android phone companion for Android TV and Google TV.
 - Dedicated Apps screen that lists only user-installed apps with TV launcher activities, launches them directly and shows package details.
 - Recently Used apps are saved on the phone and remain listed across TVPilot restarts. The list updates when TVPilot is connected and its memory monitor observes the foreground app; it does not track usage while TVPilot is closed.
 - Optional project-support QR is displayed in this GitHub README only; it has been removed from the app to keep the About screen stable.
-- Build #123 begins a one-time migration to a persistent release signing key. The installed 0.7.2 test build uses a different certificate, so it must be uninstalled once before installing 0.7.3; this clears app settings and the saved ADB pairing key.
+- Build #123 uses a temporary CI signing key so the APK can be produced without the currently failing permanent-keystore setup. This APK cannot update an existing TVPilot installation; uninstall the existing app before installing it. Uninstalling clears app settings and the saved ADB pairing key. Each separately generated CI build uses a different key and may also require uninstalling the prior build.
 - Launcher guide links: [Projectivy official website](https://projectivylauncher.com/) and [Google Play](https://play.google.com/store/apps/details?id=com.spocky.projengmenu); [FLauncher official GitLab project](https://gitlab.com/flauncher/flauncher) and [Google Play](https://play.google.com/store/apps/details?id=me.efesser.flauncher).
 - Force-stop is restricted to individually confirmed user-installed apps; system apps and launchers are protected. Cache cleaning never clears app data.
 
@@ -63,7 +63,7 @@ Automatic discovery depends on the TV and Wi-Fi router allowing local DNS-SD/mDN
 
 ## Build
 
-Current source version: **0.7.3** (version code 21; planned Build #123). GitHub Actions builds a permanently signed release APK with Java 17 and Android SDK 35. The repository owner must configure these GitHub Actions secrets before the release build can run: `TVPILOT_KEYSTORE_BASE64`, `TVPILOT_KEYSTORE_PASSWORD`, `TVPILOT_KEY_ALIAS`, and `TVPILOT_KEY_PASSWORD`. Keep the keystore and passwords private and retain a secure backup; all future releases must use the same keystore. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/release/app-release.apk.
+Current source version: **0.7.3** (version code 21; Build #123 target). GitHub Actions uses a temporary CI signing key for this build, so the APK is installable but cannot update an existing installation. Uninstall the existing app first (this clears app settings and saved ADB pairing information). Separately generated CI builds use different signing keys and cannot update one another. Java 17 and Android SDK 35 are used. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/release/app-release.apk.
 
 ## Design principle
 
