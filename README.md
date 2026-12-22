@@ -72,8 +72,10 @@ TVPilot remains lightweight, local-first and non-root. It guides users through c
 
 ## Optional project support
 
-Support is entirely optional and is a voluntary contribution to the project. Scan the Google Pay QR below to support **Sandeep Chandiok**. There are no paid or locked features; TVPilot's features are not conditional on donating. The UPI ID is intentionally not displayed.
+Support is entirely optional and is a voluntary contribution to the project. Scan the Google Pay QR below to support **Sandeep Chandiok**. There are no paid or locked features; TVPilot's features are not conditional on donating. You can also copy the UPI ID below if scanning is not convenient.
 
 ![Google Pay QR for optional project support](assets/project-support-qr.png)
+
+**UPI ID:** `schandiok81@okicici`
 
 Thank you for supporting TVPilot and its continued development.
