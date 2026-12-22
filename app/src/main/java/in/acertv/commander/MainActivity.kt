@@ -64,6 +64,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var pin by remember{mutableStateOf("")}
  var expanded by remember{mutableStateOf(false)}
  var settings by remember{mutableStateOf(false)}
+ var pairingGuide by remember{mutableStateOf(false)}
  var paired by remember{mutableStateOf(false)}
  var connected by remember{mutableStateOf(false)}
  var busy by remember{mutableStateOf(false)}
@@ -237,6 +238,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    }
    if(settings){
     PanelCard("Connection settings","Wireless ADB discovery • manual fallback available"){
+     OutlinedButton(onClick={pairingGuide=true},modifier=Modifier.fillMaxWidth()){Text("First-time pairing guide")}
+
      OutlinedTextField(host,{host=it},label={Text("TV IP address")},singleLine=true,modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(pairPort,{pairPort=it.filter(Char::isDigit)},label={Text("Pairing port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f));OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Connect port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f))}
      OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
@@ -329,6 +332,23 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
  }
 
+
+ if(pairingGuide) AlertDialog(onDismissRequest={pairingGuide=false},title={Text("Connect TVPilot for the first time")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)){
+  Text("Before you start",fontWeight=FontWeight.Bold,color=Teal)
+  Text("Connect your phone and TV to the same Wi-Fi network. Keep the TV awake and nearby. USB debugging alone is not enough; TVPilot uses Wireless debugging.")
+  Text("1. Enable Developer options on the TV",fontWeight=FontWeight.Bold)
+  Text("On most Android / Google TVs: Settings → System → About → Android TV OS build. Select the build entry 7 times until Developer options are enabled. Menu names can vary by TV brand.")
+  Text("2. Turn on Wireless debugging",fontWeight=FontWeight.Bold)
+  Text("Go back to Settings → System → Developer options → Wireless debugging, then switch it ON. Accept any TV confirmation.")
+  Text("3. Pair this phone",fontWeight=FontWeight.Bold)
+  Text("On the TV's Wireless debugging screen, choose Pair device with pairing code. The TV shows a pairing IP address, pairing port and six-digit code. Enter these in TVPilot Settings. Use the TV's main Wireless debugging screen for the separate connection port.")
+  Text("4. Complete pairing and connect",fontWeight=FontWeight.Bold)
+  Text("Tap Pair TV. Keep the TV pairing-code screen open until pairing finishes. Then enter the connection port and tap Connect / Test. Approve any pairing prompt shown on the TV.")
+  Text("After the first pairing",fontWeight=FontWeight.Bold,color=Teal)
+  Text("Leave Wireless debugging enabled when you want automatic same-Wi-Fi reconnection. TVPilot may discover the TV automatically; otherwise use Connect / Test. The TV can change its ports or IP after network changes, so check the displayed values again.")
+  Text("Security reminder",fontWeight=FontWeight.Bold,color=Color(0xFFFFC36B))
+  Text("Only pair with your own TV on a trusted network. Never share the six-digit pairing code. You can turn Wireless debugging OFF when finished; automatic reconnection will then stop.")
+ }},confirmButton={TextButton(onClick={pairingGuide=false}){Text("Got it")}})
  if(ramDialog) AlertDialog(onDismissRequest={ramDialog=false},title={Text("TV Health • RAM assessment")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
   if(ramLoading)CircularProgressIndicator()
   val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
