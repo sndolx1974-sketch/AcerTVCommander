@@ -259,11 +259,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
      OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Launcher troubleshooting & restore")}
-     HorizontalDivider(color=Color(0xFF31516B))
-     Text("Support TVPilot development (optional)",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
-     Text("If you find TVPilot useful, you can support its independent development. Donations are voluntary; all app features remain free.",fontSize=12.sp,color=Color(0xFFB9D4EC))
-     Image(painter=androidx.compose.ui.res.painterResource(id=R.drawable.donation_qr),contentDescription="Optional Google Pay donation QR code",modifier=Modifier.fillMaxWidth().heightIn(max=280.dp).padding(vertical=6.dp),alignment=Alignment.Center)
-     Text("Scan with Google Pay or another supported UPI app.",fontSize=12.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
      Text("Created by Sandeep Chandiok",fontSize=12.sp,fontWeight=FontWeight.SemiBold)
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
