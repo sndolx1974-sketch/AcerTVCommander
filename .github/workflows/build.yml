@@ -63,10 +63,6 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build release APK with temporary CI signing key
-        env:
-          TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
-          TVPILOT_KEY_ALIAS: ${{ secrets.TVPILOT_KEY_ALIAS }}
-          TVPILOT_KEY_PASSWORD: ${{ secrets.TVPILOT_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
 
       - name: Name final APK
