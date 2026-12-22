@@ -149,7 +149,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     val command="dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; echo TVPILOT_APPS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null; echo TVPILOT_APPS_END; echo TVPILOT_USER_PACKAGES; pm list packages -3"
     val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
     if(!r.isSuccess) {
-     appsError="TVPilot could not read the app list: \${r.stderrText.ifBlank { "ADB command failed." }}"
+     appsError="TVPilot could not read the app list: ${r.stderrText.ifBlank { "ADB command failed." }}"
      status="App list failed"
     } else {
      val raw=r.stdoutText
@@ -165,11 +165,11 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      appsSourceNote=if(launchable.isNotEmpty()) "Showing apps with a TV launcher activity. Names are best-effort; exact package IDs are shown for verification." else "This TV did not return launcher activities. Showing user-installed packages instead; some may not open directly."
      connected=true
      status="App list ready"
-     output="Loaded \${tvApps.size} TV app entries. \${thirdPartyPackages.size} are user-installed packages."
+     output="Loaded ${tvApps.size} TV app entries. ${thirdPartyPackages.size} are user-installed packages."
      if(tvApps.isEmpty()) appsError="No launchable apps or user-installed packages were returned by the TV."
     }
    } catch(t:Throwable) {
-    appsError="Could not load apps: \${t.message ?: t.javaClass.simpleName}. Check that the TV is connected."
+    appsError="Could not load apps: ${t.message ?: t.javaClass.simpleName}. Check that the TV is connected."
     status="App list failed"
    } finally { loadingApps=false }
   }
@@ -188,14 +188,14 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     if(r.isSuccess) {
      connected=true; status=successText
      output=r.stdoutText.ifBlank { "$successText command completed." }
-     appsError=if(successText=="Launch") "Launch request sent for \${app.name}." else "Force-stop command sent for \${app.name}."
+     appsError=if(successText=="Launch") "Launch request sent for ${app.name}." else "Force-stop command sent for ${app.name}."
     } else {
      status="App action failed"; output=r.stderrText.ifBlank { r.stdoutText }.ifBlank { "The TV rejected the command." }
-     appsError="Could not \${successText.lowercase()} \${app.name}: \${output.take(220)}"
+     appsError="Could not ${successText.lowercase()} ${app.name}: ${output.take(220)}"
     }
    } catch(t:Throwable) {
     status="App action failed"
-    appsError="Could not \${successText.lowercase()} \${app.name}: \${t.message ?: t.javaClass.simpleName}"
+    appsError="Could not ${successText.lowercase()} ${app.name}: ${t.message ?: t.javaClass.simpleName}"
    } finally { busy=false }
   }
  }
@@ -426,7 +426,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       if(loadingApps) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
       if(appsError.isNotBlank()) Text(appsError,fontSize=12.sp,color=Color(0xFFFFC36B))
       Text(appsSourceNote,fontSize=11.sp,color=Color(0xFFB9D4EC))
-      Text("\${tvApps.size} app entries • \${thirdPartyPackages.size} user-installed",fontSize=11.sp,color=Teal)
+      Text("${tvApps.size} app entries • ${thirdPartyPackages.size} user-installed",fontSize=11.sp,color=Teal)
       val filteredApps=tvApps.filter { it.name.contains(appsSearch,ignoreCase=true) || it.pkg.contains(appsSearch,ignoreCase=true) }
       if(filteredApps.isEmpty() && !loadingApps) Text(if(tvApps.isEmpty()) "No app list is available yet. Connect the TV and tap Refresh." else "No apps match that search.",fontSize=13.sp,color=Color(0xFFB9D4EC))
       filteredApps.forEach { app ->
@@ -435,7 +435,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
          Text(app.name,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color.White)
          Text(app.pkg,fontSize=10.sp,color=Teal)
          Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
-          Button(onClick={runAppCommand(app,"monkey -p \${app.pkg} 1","Launch")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Launch")}
+          Button(onClick={runAppCommand(app,"monkey -p ${app.pkg} 1","Launch")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Launch")}
           OutlinedButton(onClick={appDetailTarget=app},modifier=Modifier.weight(1f)){Text("Details")}
           val protectedApp=app.pkg in setOf("com.android.tv.settings","com.android.systemui","com.google.android.apps.tv.launcherx","com.google.android.tungsten.setupwraith","com.google.android.tvlauncher","dev.plume","com.spocky.projengmenu") || app.pkg.contains("launcher",ignoreCase=true) || app.pkg.contains("setup",ignoreCase=true)
           val canForceStop=app.pkg in thirdPartyPackages && app.pkg!=foregroundPackage && !protectedApp
@@ -567,7 +567,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }},confirmButton={TextButton(onClick={appDetailTarget=null}){Text("Close")}})
  }
  forceStopTarget?.let { app ->
-  AlertDialog(onDismissRequest={forceStopTarget=null},title={Text("Force Stop • Amber action")},text={Text("Stop \${app.name}?\\n\\nPackage: \${app.pkg}\\n\\nThis closes the app and may interrupt playback or background activity. It does not clear app data or uninstall the app. Continue only if you are not using it.")},confirmButton={TextButton(onClick={forceStopTarget=null;runAppCommand(app,"am force-stop \${app.pkg}","Force Stop")}){Text("Confirm Force Stop")}},dismissButton={TextButton(onClick={forceStopTarget=null}){Text("Cancel")}})
+  AlertDialog(onDismissRequest={forceStopTarget=null},title={Text("Force Stop • Amber action")},text={Text("Stop ${app.name}?\n\nPackage: ${app.pkg}\n\nThis closes the app and may interrupt playback or background activity. It does not clear app data or uninstall the app. Continue only if you are not using it.")},confirmButton={TextButton(onClick={forceStopTarget=null;runAppCommand(app,"am force-stop ${app.pkg}","Force Stop")}){Text("Confirm Force Stop")}},dismissButton={TextButton(onClick={forceStopTarget=null}){Text("Cancel")}})
  }
  if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
  if(helpDialog=="readme") AlertDialog(onDismissRequest={helpDialog=""},title={Text("TVPilot • Read Me")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
