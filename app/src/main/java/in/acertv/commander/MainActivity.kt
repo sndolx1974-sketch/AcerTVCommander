@@ -76,6 +76,10 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var restartConfirm by remember{mutableStateOf(false)}
  var customConfirm by remember{mutableStateOf(false)}
  var customCommand by remember{mutableStateOf("")}
+ var helpDialog by remember{mutableStateOf("")}
+ var forceStopApps by remember{mutableStateOf(listOf<String>())}
+ var selectedForceStop by remember{mutableStateOf("")}
+ var loadingApps by remember{mutableStateOf(false)}
  val key= remember(keyFile){FileKeyProvider(keyFile)}
  val scope= rememberCoroutineScope()
  val clip= androidx.compose.ui.platform.LocalClipboardManager.current
@@ -266,12 +270,12 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       }
      }
     }
-    NeonPanel("Help & Command Centre","Find solutions and run ADB commands • View All",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
+    NeonPanel("Help & Command Centre","Guided tools • concise results",Color(0xFF9C70FF),Modifier.fillMaxWidth()){
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-       HelpTile("⚠","Memory","RAM check",Color(0xFFFFC32B),Modifier.weight(1f)){run("free -h; echo 'TOP PROCESSES'; top -b -n 1 | head -n 15")}
-       HelpTile("▦","Force Stop","Choose app",Color(0xFFB77BFF),Modifier.weight(1f)){output="Force Stop is an AMBER action. Select a specific app in Manage Apps before proceeding.";resultsExpanded=true}
-       HelpTile("⚙","Check System","Read-only",Color(0xFF4CE8B4),Modifier.weight(1f)){run("getprop ro.product.model; getprop ro.build.version.release; df -h /data; free -h")}
-       HelpTile("›_","Custom ADB","Command",Color(0xFF67C8FF),Modifier.weight(1f)){resultsExpanded=true}
+       HelpTile("⚠","Memory","RAM & swap",Color(0xFFFFC32B),Modifier.weight(1f)){helpDialog="memory"}
+       HelpTile("▦","Force Stop","Select app",Color(0xFFB77BFF),Modifier.weight(1f)){helpDialog="force"}
+       HelpTile("⚙","Check System","Diagnostics",Color(0xFF4CE8B4),Modifier.weight(1f)){helpDialog="system"}
+       HelpTile("›_","Custom ADB","Command library",Color(0xFF67C8FF),Modifier.weight(1f)){helpDialog="adb"}
       }
       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
        Card(modifier=Modifier.weight(1f).clickable{resultsExpanded=!resultsExpanded},shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF06172B)),border=BorderStroke(1.dp,Color(0xFF287AA4))){
@@ -306,7 +310,39 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
  }
  if(restartConfirm)AlertDialog(onDismissRequest={restartConfirm=false},title={Text("Restart TV?")},text={Text("This reboots the television. Continue only if you are sure.")},confirmButton={TextButton(onClick={restartConfirm=false;run("reboot")}){Text("Restart")}},dismissButton={TextButton(onClick={restartConfirm=false}){Text("Cancel")}})
- if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Run this command?")},text={Text("Custom commands can change your TV. Run only commands you understand.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Run command")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
+ if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
+ if(helpDialog=="memory") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Memory check")},text={Text("RAM and swap totals and available memory.\nArea: memory subsystem • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+ if(helpDialog=="system") AlertDialog(onDismissRequest={helpDialog=""},title={Text("System check")},text={Text("TV model, Android version, internal storage and uptime.\nArea: system and storage • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("printf 'DEVICE '; getprop ro.product.model; printf 'ANDROID '; getprop ro.build.version.release; df -h /data; uptime")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+ if(helpDialog=="force") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Force Stop • choose app")},text={Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())) {
+  Text("Third-party apps only. GREEN means candidate, not guaranteed safe while in use.",fontSize=12.sp)
+  if(loadingApps) CircularProgressIndicator()
+  if(forceStopApps.isEmpty() && !loadingApps) Text("Load the installed app list from your TV.",fontSize=12.sp)
+  forceStopApps.forEach { pkg -> Row(Modifier.fillMaxWidth().clickable{selectedForceStop=pkg},verticalAlignment=Alignment.CenterVertically) { RadioButton(selected=selectedForceStop==pkg,onClick={selectedForceStop=pkg}); Column { Text(pkg,fontSize=12.sp); Text("GREEN candidate • third-party app",fontSize=10.sp,color=Color(0xFF4CE8B4)) } } }
+ }},confirmButton={TextButton(onClick={
+  if(forceStopApps.isEmpty()){
+   val n=port.toIntOrNull()
+   if(host.isNotBlank() && n!=null){loadingApps=true;scope.launch{try{val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),n,key).use{it.shell("pm list packages -3")}};forceStopApps=if(r.isSuccess)r.stdoutText.lines().map{it.trim().removePrefix("package:")}.filter{it.matches(Regex("[A-Za-z0-9._]+"))}.distinct().sorted() else emptyList();output=if(r.isSuccess)"Loaded " + forceStopApps.size + " third-party apps." else "Could not load app list.";status=if(r.isSuccess)"App list ready" else "App list failed"}catch(t:Throwable){output=t.message?:"Unable to load apps";status="App list failed"}finally{loadingApps=false}}}
+  } else if(selectedForceStop.isNotBlank()){customCommand="am force-stop $selectedForceStop";customConfirm=true;helpDialog=""}
+ }){Text(if(forceStopApps.isEmpty())"Load apps" else "Continue")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+ if(helpDialog=="adb") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Custom ADB • command library")},text={Column(Modifier.heightIn(max=390.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Text("Select a ready-made command. Execute at your own risk.",fontSize=12.sp)
+  val presets=listOf(
+   Triple("Memory summary","RAM & swap • Memory • GREEN","grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo"),
+   Triple("Storage check","Free space • Internal storage • GREEN","df -h /data"),
+   Triple("Installed apps","Third-party packages • Apps • GREEN","pm list packages -3"),
+   Triple("Device details","Model and Android • System • GREEN","getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk"),
+   Triple("Network interfaces","IP details • Connectivity • GREEN","ip addr show"),
+   Triple("Battery status","Battery level • Power • GREEN","dumpsys battery"),
+   Triple("Force-stop selected app","Stops one selected third-party app • Apps • AMBER",""),
+   Triple("Restart TV","Reboots TV • System • RED","reboot")
+  )
+  presets.forEach{item->Column(Modifier.fillMaxWidth().background(Color(0xFF0A2038),RoundedCornerShape(10.dp)).clickable{
+   when(item.first){"Force-stop selected app"->{helpDialog="force"};"Restart TV"->{helpDialog="";restartConfirm=true};else->{helpDialog="";run(item.third)}
+  }.padding(10.dp)){Text(item.first,fontWeight=FontWeight.Bold,fontSize=13.sp);Text(item.second,fontSize=11.sp,color=Color(0xFFBBD2E5));if(item.third.isNotBlank())Text(item.third,fontSize=9.sp,color=Teal,maxLines=2,overflow=TextOverflow.Ellipsis)}}
+  OutlinedTextField(shellCommand,{shellCommand=it},label={Text("Custom command")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  Text("Custom commands are not vetted and may change settings or data.",fontSize=11.sp,color=Color(0xFFFFC36B))
+ }},confirmButton={TextButton(onClick={if(shellCommand.isNotBlank()){customCommand=shellCommand.trim();customConfirm=true;helpDialog=""}}){Text("Review command")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+
 }
 
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
