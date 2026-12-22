@@ -8,6 +8,7 @@ on:
       - feature/tvpilot-guided-help
       - release/tvpilot-v0.4.0
       - feature/tvpilot-v0.5-dashboard
+      - security/release-readiness
   workflow_dispatch:
 
 permissions:
@@ -43,15 +44,33 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
-        run: gradle --no-daemon assembleDebug
+      - name: Create temporary CI signing key
+        run: |
+          SIGNING_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/tvpilot-ci-release.jks" \
+            -storetype JKS \
+            -storepass "$SIGNING_PASSWORD" \
+            -keypass "$SIGNING_PASSWORD" \
+            -alias tvpilot \
+            -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=TVPilot CI Build, O=TVPilot Project, C=IN"
+          {
+            echo "TVPILOT_KEYSTORE_PATH=$RUNNER_TEMP/tvpilot-ci-release.jks"
+            echo "TVPILOT_KEYSTORE_PASSWORD=$SIGNING_PASSWORD"
+            echo "TVPILOT_KEY_ALIAS=tvpilot"
+            echo "TVPILOT_KEY_PASSWORD=$SIGNING_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release APK with temporary CI signing key
+        run: gradle --no-daemon assembleRelease
 
       - name: Name final APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/TVPilot-v0.6.3.apk
+        run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/TVPilot-v0.7.3-Build${{ github.run_number }}.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TVPilot-APK-v0.6.3
-          path: app/build/outputs/apk/debug/TVPilot-v0.6.3.apk
+          name: TVPilot-APK-v0.7.3-Build${{ github.run_number }}
+          path: app/build/outputs/apk/release/TVPilot-v0.7.3-Build${{ github.run_number }}.apk
           if-no-files-found: error
