@@ -5,16 +5,17 @@ plugins {
 }
 
 android {
+    // Internal Kotlin package is retained temporarily to keep the proven ADB code stable.
     namespace = "in.acertv.commander"
     compileSdk = 35
 
     defaultConfig {
-        // Keep the application ID stable so Android can update the existing installation.
-        applicationId = "in.acertv.commander.v05"
+        // New product identity: intentionally separate from legacy TVPilot installations.
+        applicationId = "com.smarttvpilot.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.7.3"
+        versionCode = 1
+        versionName = "0.1.0"
     }
 
     buildFeatures { compose = true }
