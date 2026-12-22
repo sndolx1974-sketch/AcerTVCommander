@@ -1,25 +1,18 @@
 # TVPilot APK archive
 
-This folder is reserved for verified TVPilot APK downloads and their retention record.
+APK binaries are stored as GitHub Actions artifacts, not committed into this source repository.
 
-## Retention policy
+## Current build
 
-Keep only:
-- The latest successful build for the current development version.
-- The most recent known-good APK for rollback.
-- One additional earlier known-good APK only when it provides a distinct recovery point.
+- **TVPilot v0.6.4 — Build #102**: latest successful CI build.
+  https://github.com/sndolx1974-sketch/AcerTVCommander/actions/runs/51033372741
 
-Do not add APKs from failed builds. Keep GitHub Actions run records and logs for build diagnostics.
+## Retention guidance
 
-## Current retained build references
+Retain the latest successful build and, once verified on a real phone and TV, one known-good rollback build. Older and superseded build artifacts should be removed from GitHub Actions when artifact-deletion access is available.
 
-- **0.6.3 — Build #97**: latest successful build, built from the latest legacy TCP diagnostics commit.
-  https://github.com/sndolx1974-sketch/AcerTVCommander/actions/runs/51021184854
-- **0.6.1 — Build #89**: known-good backup.
-  https://github.com/sndolx1974-sketch/AcerTVCommander/actions/runs/51014120612
-- **0.6.0 — Build #79**: earlier rollback point.
-  https://github.com/sndolx1974-sketch/AcerTVCommander/actions/runs/51005496001
+Do not distribute an APK solely because CI passed. Verify installation, Donations screen, package ID, version code, signing certificate, upgrade compatibility, and the core TV connection/diagnostic flows.
 
-Build success does not by itself mean device-tested or approved for release. Before distributing an APK, verify its package ID, version code, signing certificate, and upgrade compatibility.
+## Repository hygiene
 
-> APK binaries are retained as GitHub Actions artifacts rather than committed into this source folder. The GitHub Actions artifact cleanup must be performed separately; this repository integration can list and download artifacts but does not expose artifact deletion.
+Generated APKs, AABs, Gradle outputs, signing material, and local build files are excluded by the root `.gitignore`. Do not commit APK binaries into this repository.
