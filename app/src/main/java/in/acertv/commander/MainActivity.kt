@@ -91,7 +91,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  val scope= rememberCoroutineScope()
  val clip= androidx.compose.ui.platform.LocalClipboardManager.current
 
- fun run(command:String) {
+ fun run(command:String, scrollToResults:Boolean=true) {
   if(busy)return
   val n=port.toIntOrNull()
   if(host.isBlank()||n==null){output="Add the TV address and connection port in Settings, or pair your TV first.";settings=true;return}
@@ -101,7 +101,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),n,key).use{it.shell(command)}}
     output=if(r.isSuccess)r.stdoutText.ifBlank{"Command completed successfully."} else "Command failed (${r.exitCode})\n${r.stderrText}"
     connected=r.isSuccess;status=if(r.isSuccess)"Connected" else "Command failed"
-    if(r.isSuccess) { healthSummary=output.take(900); scrollState.animateScrollTo(scrollState.maxValue) }
+    if(r.isSuccess) { healthSummary=output.take(900); if(scrollToResults) scrollState.animateScrollTo(scrollState.maxValue) }
    } catch(t:Throwable){connected=false;status="Connection failed";output=(t.message?:t.javaClass.simpleName)+"\nCheck Wireless debugging and the current connection port."}
    finally{busy=false}
   }
@@ -257,8 +257,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
      NeonPanel("Remote Control","Control your TV with ease",Color(0xFF159BEF),Modifier.fillMaxWidth()){
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-       RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25")}
-       RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24")}
+       RemoteButton("Vol −",Modifier.weight(1f),{run("input keyevent --longpress 25",scrollToResults=false)}){run("input keyevent 25",scrollToResults=false)}
+       RemoteButton("Vol +",Modifier.weight(1f),{run("input keyevent --longpress 24",scrollToResults=false)}){run("input keyevent 24",scrollToResults=false)}
        RemoteButton("Home",Modifier.weight(1f)){run("input keyevent 3")}
        RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}
       }
@@ -394,7 +394,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
 }
 
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
-@Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onClick:()->Unit){OutlinedButton(onClick=onClick,modifier=modifier.height(52.dp),shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=1.dp,vertical=4.dp)){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip)}}
+@Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){Surface(onClick=onClick,onLongClick=onLongClick,modifier=modifier.height(52.dp),shape=RoundedCornerShape(13.dp),color=Color(0xFF102A43),border=BorderStroke(1.dp,Color(0xFF35D8D0))){Box(contentAlignment=Alignment.Center){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}}}
 @Composable private fun Guide(title:String,desc:String,command:String,run:(String)->Unit,copy:(String)->Unit){Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF183550)),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,fontWeight=FontWeight.Bold);Text(desc,fontSize=12.sp,color=Color.LightGray);Text(command,fontSize=10.sp,color=Teal);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run(command)},modifier=Modifier.weight(1f)){Text("Run check")};OutlinedButton(onClick={copy(command)},modifier=Modifier.weight(1f)){Text("Copy command")}}}}}
 
 @Composable private fun NeonPanel(title:String,subtitle:String,glow:Color,modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
