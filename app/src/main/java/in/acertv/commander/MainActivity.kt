@@ -253,7 +253,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.6.0",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("Version 0.6.3",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
@@ -285,7 +285,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
        HealthTile("▦ RAM","Tap for RAG assessment",Color(0xFF4CE8B4),Modifier.weight(1f)){
  ramDialog=true;ramLoading=true
  scope.launch { try {
-  val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),port.toInt(),key).use{it.shell("grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1")}}
+  val r=withContext(Dispatchers.IO){(if(legacyTcp) AdbClient.connectTcp(host.trim(),port.toInt(),key) else AdbClient.connectTls(host.trim(),port.toInt(),key)).use{it.shell("grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1")}}
   if(r.isSuccess){val txt=r.stdoutText
    ramTotalKb=Regex("MemTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
    ramAvailableKb=Regex("MemAvailable:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
