@@ -214,7 +214,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   topBar={TopAppBar(
    title={Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
     Box(Modifier.size(46.dp).background(Color(0xFF073B69),RoundedCornerShape(13.dp)).border(1.dp,Color(0xFF19BCEB),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("✓",fontSize=31.sp,fontWeight=FontWeight.Black,color=Color(0xFF5BFA67))}
-    Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=27.sp,color=Color.White);Text("Control, Diagnose & FIX – Google/Android TV",fontSize=11.sp,color=Color(0xFFB8D9F5))}
+    Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=27.sp,color=Color.White);Text("Control, Diagnose & FIX - Google/Android TV",fontSize=11.sp,color=Color(0xFFB8D9F5))}
    }},
    actions={IconButton(onClick={settings=!settings}){Text("⚙",fontSize=25.sp,color=Color.White)}},
    colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg)
@@ -245,7 +245,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
     }
-    PanelCard("About TVPilot","Control, Diagnose & FIX – Google/Android TV") {
+    PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
      Text("Version 0.6.0",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
@@ -424,6 +424,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
 }
 
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){Surface(onClick=onClick,onLongClick=onLongClick,modifier=modifier.height(52.dp),shape=RoundedCornerShape(13.dp),color=Color(0xFF102A43),border=BorderStroke(1.dp,Color(0xFF35D8D0))){Box(contentAlignment=Alignment.Center){Text(label,fontSize=9.sp,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,color=Color.White)}}}
 @Composable private fun Guide(title:String,desc:String,command:String,run:(String)->Unit,copy:(String)->Unit){Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF183550)),shape=RoundedCornerShape(14.dp)){Column(Modifier.fillMaxWidth().padding(11.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,fontWeight=FontWeight.Bold);Text(desc,fontSize=12.sp,color=Color.LightGray);Text(command,fontSize=10.sp,color=Teal);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={run(command)},modifier=Modifier.weight(1f)){Text("Run check")};OutlinedButton(onClick={copy(command)},modifier=Modifier.weight(1f)){Text("Copy command")}}}}}
 
