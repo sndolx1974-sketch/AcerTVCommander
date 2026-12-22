@@ -253,13 +253,17 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.6.3",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("Version 0.6.5",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
      OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Launcher troubleshooting & restore")}
-     OutlinedButton(onClick={helpDialog="donate"},modifier=Modifier.fillMaxWidth()){Text("Donate for app development")}
+     HorizontalDivider(color=Color(0xFF31516B))
+     Text("Support TVPilot development (optional)",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("If you find TVPilot useful, you can support its independent development. Donations are voluntary; all app features remain free.",fontSize=12.sp,color=Color(0xFFB9D4EC))
+     Image(painter=androidx.compose.ui.res.painterResource(id=R.drawable.donation_qr),contentDescription="Optional Google Pay donation QR code",modifier=Modifier.fillMaxWidth().heightIn(max=280.dp).padding(vertical=6.dp),alignment=Alignment.Center)
+     Text("Scan with Google Pay or another supported UPI app.",fontSize=12.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
      Text("Created by Sandeep Chandiok",fontSize=12.sp,fontWeight=FontWeight.SemiBold)
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
@@ -401,7 +405,6 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   Text("To restore: open Settings → Apps → Default apps / Home app and select the stock launcher. If the TV still boots normally, do not disable the stock launcher or setup wizard. Keep a working recovery route before experimenting.")
   Text("Safety warning: disabling the stock launcher or setup wizard can cause a boot loop. TVPilot will not disable either automatically.")
  }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
- if(helpDialog=="donate") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Support TVPilot development")},text={Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Thank you for supporting independent development.",fontSize=13.sp,textAlign=TextAlign.Center);Image(painter=androidx.compose.ui.res.painterResource(id=R.drawable.donation_qr),contentDescription="Google Pay UPI donation QR for Sandeep Chandiok",modifier=Modifier.size(260.dp));Text("Scan to pay with Google Pay or any UPI app",fontSize=13.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center);Text("Voluntary donations • No features are locked",fontSize=12.sp,color=Color(0xFFB9D4EC),textAlign=TextAlign.Center)}},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="memory") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Memory check")},text={Text("RAM and swap totals and available memory.\nArea: memory subsystem • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="system") AlertDialog(onDismissRequest={helpDialog=""},title={Text("System check")},text={Text("TV model, Android version, internal storage and uptime.\nArea: system and storage • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("printf 'DEVICE '; getprop ro.product.model; printf 'ANDROID '; getprop ro.build.version.release; df -h /data; uptime")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="force") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Force Stop • choose app")},text={Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())) {

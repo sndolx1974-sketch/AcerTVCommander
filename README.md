@@ -43,9 +43,9 @@ The app must be built and tested on a real phone and TV before being treated as 
 
 If Wireless debugging is unavailable, some TV firmware may expose legacy network ADB when USB debugging is enabled. This is not supported on every TV and is not the same as physical USB-cable ADB. Legacy network ADB is unencrypted: use it only on a trusted private Wi-Fi network, never expose it to the internet, and turn debugging off when finished. The app also provides a custom-command interface; review commands carefully because they can change or damage the TV.
 
-## Donations
+## Optional support
 
-TVPilot is free to use. Donations are voluntary and do not unlock features or provide paid functionality. To support independent development, scan the Google Pay / UPI QR below. The QR is for Sandeep Chandiok; no UPI ID is displayed in the app or README.
+TVPilot is free to use. Donations are voluntary and do not unlock features or provide paid functionality. In the app, the Google Pay / UPI QR is displayed in **Settings → About**. The QR image is also shown below for reference; no UPI ID is printed in this README.
 
 ![Google Pay donation QR](assets/donations/google-pay-qr.png)
 
