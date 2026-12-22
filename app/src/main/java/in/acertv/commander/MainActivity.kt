@@ -425,7 +425,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
 }
 
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
-@Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){
+@OptIn(ExperimentalFoundationApi::class)
+ @Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){
   Box(
    modifier=modifier.height(52.dp)
     .clip(RoundedCornerShape(13.dp))
