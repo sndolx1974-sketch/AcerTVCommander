@@ -13,11 +13,30 @@ android {
         applicationId = "in.acertv.commander.v05"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.7.2"
+        versionCode = 21
+        versionName = "0.7.3"
     }
 
     buildFeatures { compose = true }
+
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("TVPILOT_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("TVPILOT_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("TVPILOT_KEY_ALIAS")
+                keyPassword = System.getenv("TVPILOT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
 
     packaging {
         resources {

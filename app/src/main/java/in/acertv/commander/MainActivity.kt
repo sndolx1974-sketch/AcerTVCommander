@@ -50,9 +50,13 @@ class MainActivity : ComponentActivity() {
    MaterialTheme(colorScheme=darkColorScheme(primary=Teal,background=Bg,surface=Panel,onSurface=Color(0xFFEAF5FF),onBackground=Color.White)) {
     Dashboard(
      initialHost=p.getString("host","")?:"",
-     initialPort=p.getString("connectPort","")?:"",
+     initialPort=if(p.contains("legacyTcp")) (p.getString("connectPort","")?:"") else "5555",
      initialPairPort=p.getString("pairPort","")?:"",
+     initialLegacyTcp=p.getBoolean("legacyTcp",true),
+     initialRecentPackages=p.getString("recentPackages","")?:"",
      save={h,pp,cp->p.edit().putString("host",h).putString("pairPort",pp).putString("connectPort",cp).apply()},
+     saveMode={legacy->p.edit().putBoolean("legacyTcp",legacy).apply()},
+     saveRecent={packages->p.edit().putString("recentPackages",packages.joinToString("|")).apply()},
      keyFile=File(filesDir,"acer-tv-adbkey")
     )
    }
@@ -62,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:String,save:(String,String,String)->Unit,keyFile:File) {
+private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:String,initialLegacyTcp:Boolean,initialRecentPackages:String,save:(String,String,String)->Unit,saveMode:(Boolean)->Unit,saveRecent:(List<String>)->Unit,keyFile:File) {
  var host by remember{mutableStateOf(initialHost)}
  var port by remember{mutableStateOf(initialPort)}
  var pairPort by remember{mutableStateOf(initialPairPort)}
@@ -71,7 +75,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var settings by remember{mutableStateOf(false)}
  var pairingGuide by remember{mutableStateOf(false)}
  var paired by remember{mutableStateOf(false)}
- var legacyTcp by remember{mutableStateOf(false)}
+ var legacyTcp by remember{mutableStateOf(initialLegacyTcp)}
  var manualConnection by remember{mutableStateOf(false)}
  var pairingServiceFound by remember{mutableStateOf(false)}
  var pairingDiscoveryStatus by remember{mutableStateOf("Looking for the TV pairing screen on this Wi-Fi…")}
@@ -102,6 +106,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var loadingApps by remember{mutableStateOf(false)}
  var appsScreen by remember{mutableStateOf(false)}
  var tvApps by remember{mutableStateOf(listOf<TvApp>())}
+ var recentPackages by remember { mutableStateOf(initialRecentPackages.split("|").filter { it.isNotBlank() }.distinct().take(12)) }
  var thirdPartyPackages by remember{mutableStateOf(setOf<String>())}
  var appsSearch by remember{mutableStateOf("")}
  var appsError by remember{mutableStateOf("")}
@@ -111,6 +116,12 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  val key= remember(keyFile){FileKeyProvider(keyFile)}
  val scope= rememberCoroutineScope()
  val clip= androidx.compose.ui.platform.LocalClipboardManager.current
+
+ fun rememberRecentPackage(pkg:String) {
+  if(pkg.isBlank() || !pkg.matches(Regex("[A-Za-z0-9._]+"))) return
+  recentPackages=(listOf(pkg)+recentPackages.filterNot { it==pkg }).take(12)
+  saveRecent(recentPackages)
+ }
 
  fun run(command:String, scrollToResults:Boolean=true) {
   if(busy)return
@@ -161,9 +172,11 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      val userSection=raw.substringAfter("TVPILOT_USER_PACKAGES","")
      val userPackages=userSection.lines().mapNotNull { Regex("^package:([A-Za-z0-9._]+)$").find(it.trim())?.groupValues?.get(1) }.toSet()
      thirdPartyPackages=userPackages
-     val packages=if(launchable.isNotEmpty()) launchable.distinct() else userPackages.toList()
+     val packages=launchable.distinct().filter { it in userPackages }
      tvApps=packages.map { TvApp(appDisplayName(it),it) }.sortedBy { it.name.lowercase() }
-     appsSourceNote=if(launchable.isNotEmpty()) "Showing apps with a TV launcher activity. Names are best-effort; exact package IDs are shown for verification." else "This TV did not return launcher activities. Showing user-installed packages instead; some may not open directly."
+     recentPackages=recentPackages.filter { it in packages }.distinct().take(12)
+     if(foregroundPackage in packages) rememberRecentPackage(foregroundPackage) else saveRecent(recentPackages)
+     appsSourceNote="Showing only user-installed apps with a TV launcher activity. System apps, background services and non-launchable packages are hidden."
      connected=true
      status="App list ready"
      output="Loaded ${tvApps.size} TV app entries. ${thirdPartyPackages.size} are user-installed packages."
@@ -188,6 +201,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
     if(r.isSuccess) {
      connected=true; status=successText
+     if(successText=="Launch") rememberRecentPackage(app.pkg)
      output=r.stdoutText.ifBlank { "$successText command completed." }
      appsError=if(successText=="Launch") "Launch request sent for ${app.name}." else "Force-stop command sent for ${app.name}."
     } else {
@@ -219,6 +233,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     ramSwapTotalKb=Regex("SwapTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
     ramSwapFreeKb=Regex("SwapFree:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
     foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty()
+    rememberRecentPackage(foregroundPackage)
     val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
     ramAssessment=when { ramTotalKb==0L -> "Unable to assess"; pct<10 -> "RED • Very low available memory"; pct<25 -> "AMBER • Limited memory headroom"; else -> "GREEN • Memory headroom available" }
     ramUpdatedAt=android.text.format.DateFormat.format("HH:mm:ss",System.currentTimeMillis()).toString()
@@ -243,8 +258,12 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  LaunchedEffect(appsScreen) { if(appsScreen && tvApps.isEmpty() && !loadingApps) loadTvApps() }
 
  val context=androidx.compose.ui.platform.LocalContext.current
- DisposableEffect(context) {
+ DisposableEffect(context,legacyTcp) {
   val nsd=context.getSystemService(Context.NSD_SERVICE) as NsdManager
+  val wifiManager=context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+  val multicastLock=wifiManager.createMulticastLock("TVPilot-mdns-discovery")
+  multicastLock.setReferenceCounted(false)
+  try { if(!multicastLock.isHeld) multicastLock.acquire() } catch(_:Throwable) {}
   val resolving=mutableSetOf<String>()
   val attempted=mutableSetOf<String>()
   var discovery: NsdManager.DiscoveryListener? = null
@@ -268,7 +287,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     }
    }
    override fun onServiceFound(serviceInfo:NsdServiceInfo) {
-    if(!serviceInfo.serviceType.contains("_adb-tls-connect",ignoreCase=true)) return
+    if(legacyTcp && !serviceInfo.serviceType.contains("_adb._tcp",ignoreCase=true)) return
+    if(!legacyTcp && !serviceInfo.serviceType.contains("_adb-tls-connect",ignoreCase=true)) return
     val serviceId=serviceInfo.serviceName
     if(serviceId in resolving || serviceId in attempted) return
     resolving.add(serviceId)
@@ -292,13 +312,13 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
         status="TV found • connecting securely…"
         try {
          val r=withContext(Dispatchers.IO) {
-          AdbClient.connectTls(discoveredHost,discoveredPort,key).use {
+          (if(legacyTcp) AdbClient.connectTcp(discoveredHost,discoveredPort,key) else AdbClient.connectTls(discoveredHost,discoveredPort,key)).use {
            it.shell("free -h; echo STORAGE; df -h /data; echo DEVICE; getprop ro.product.model")
           }
          }
          if(r.isSuccess) {
           connected=true
-          status="Connected • automatic Wi-Fi ADB"
+          status=if(legacyTcp) "Connected • legacy network ADB" else "Connected • secure wireless ADB"
           healthSummary=r.stdoutText
           output=r.stdoutText
          } else {
@@ -326,7 +346,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
   discovery=listener
   try {
-   nsd.discoverServices("_adb-tls-connect._tcp.",NsdManager.PROTOCOL_DNS_SD,listener)
+   nsd.discoverServices(if(legacyTcp) "_adb._tcp." else "_adb-tls-connect._tcp.",NsdManager.PROTOCOL_DNS_SD,listener)
   } catch(_:Throwable) {
    status="Auto-discovery unavailable; use manual connection fallback in Settings"
   }
@@ -375,13 +395,14 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
   pairingDiscovery=pairListener
   try {
-   nsd.discoverServices("_adb-tls-pairing._tcp.",NsdManager.PROTOCOL_DNS_SD,pairListener)
+   if(!legacyTcp) nsd.discoverServices("_adb-tls-pairing._tcp.",NsdManager.PROTOCOL_DNS_SD,pairListener)
   } catch(_:Throwable) {
    pairingDiscoveryStatus="Pairing discovery unavailable • use manual fallback"
   }
   onDispose {
    try { discovery?.let { nsd.stopServiceDiscovery(it) } } catch(_:Throwable) {}
    try { pairingDiscovery?.let { nsd.stopServiceDiscovery(it) } } catch(_:Throwable) {}
+   try { if(multicastLock.isHeld) multicastLock.release() } catch(_:Throwable) {}
   }
  }
  Scaffold(
@@ -414,16 +435,28 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    }
    if(settings){
     PanelCard("Connect your TV","Automatic Wi-Fi discovery • TV approval required"){
-     Text(pairingDiscoveryStatus,fontSize=12.sp,color=if(pairingServiceFound)Color(0xFF4CE8B4) else Color(0xFFB9D4EC))
-     if(pairingServiceFound){
+     if(legacyTcp) Text("Legacy Network ADB mode is active. TVPilot will look for an advertised legacy ADB service; if your TV does not advertise one, use Manual connection fallback.",fontSize=12.sp,color=Color(0xFFB9D4EC)) else Text(pairingDiscoveryStatus,fontSize=12.sp,color=if(pairingServiceFound)Color(0xFF4CE8B4) else Color(0xFFB9D4EC))
+     if(!legacyTcp && pairingServiceFound){
       Text("Found TV: $host  •  Pairing port: $pairPort",fontSize=12.sp,color=Teal)
       Text("On the TV, keep the Pair device with pairing code screen open. Enter the six-digit code displayed there.",fontSize=11.sp,color=Color(0xFFB9D4EC))
       OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("Six-digit code shown on TV")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true,modifier=Modifier.fillMaxWidth())
       Button(onClick={pairTv()},enabled=!busy && pin.length==6,modifier=Modifier.fillMaxWidth()){Text("Pair this phone with the TV")}
-     } else {
+     } else if(!legacyTcp) {
       Text("1. Put your phone and TV on the same Wi-Fi. 2. Turn on Wireless debugging on the TV. 3. Choose Pair device with pairing code. TVPilot will detect the TV address and pairing port; you approve pairing on the TV.",fontSize=11.sp,color=Color(0xFFB9D4EC))
      }
-     Text("After pairing, TVPilot discovers the separate connection port and reconnects automatically when the TV is available and still trusts this phone.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+     Text(if(legacyTcp) "Legacy ADB uses the TV IP and network debugging port (usually 5555); no TLS pairing code is used." else "After pairing, TVPilot discovers the separate connection port and reconnects when the TV is available and still trusts this phone.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      Switch(checked=!legacyTcp,onCheckedChange={wirelessEnabled->
+       legacyTcp=!wirelessEnabled
+       if(legacyTcp) { port="5555"; pin="" } else { port=""; pairPort="" }
+       saveMode(legacyTcp); save(host.trim(),pairPort.trim(),port.trim())
+      })
+      Column(Modifier.weight(1f)){
+       Text("Wireless Debugging (secure TLS)",fontWeight=FontWeight.SemiBold)
+       Text(if(legacyTcp) "OFF • Legacy Network ADB is the default mode." else "ON • Secure Wireless Debugging is selected.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+      }
+     }
+     if(legacyTcp) Text("SECURITY CAUTION: Legacy Network ADB is unencrypted. Use only on a trusted private home network — never public Wi-Fi, shared hotspots or hotel networks. Turn debugging off when finished.",fontSize=11.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
      OutlinedButton(onClick={pairingGuide=true},modifier=Modifier.fillMaxWidth()){Text("Step-by-step TV setup guide")}
      OutlinedButton(onClick={manualConnection=!manualConnection},modifier=Modifier.fillMaxWidth()){Text(if(manualConnection)"Hide manual connection fallback" else "Manual connection fallback")}
      if(manualConnection){
@@ -434,17 +467,13 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
        OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("Six-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
        Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Pair using manual details")}
       }
-      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-       Switch(checked=legacyTcp,onCheckedChange={legacyTcp=it;if(it){port="5555";pairPort="";pin=""}else{port="";}})
-       Column(Modifier.weight(1f)){Text("Legacy network ADB",fontWeight=FontWeight.SemiBold);Text("Plain TCP (often port 5555) only on compatible firmware.",fontSize=11.sp,color=Color(0xFFB9D4EC))}
-      }
-      if(legacyTcp){OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Network ADB port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth());Text("Legacy ADB is unencrypted. Use a trusted private Wi-Fi network only and turn debugging off afterwards.",fontSize=11.sp,color=Color(0xFFFFC36B))}
+      if(legacyTcp){OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Network ADB port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth())}
       Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Connect / Test manually")}
      }
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.7.2",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
-     Text("INSTALLATION: Try installing this build over your existing TVPilot version first. If Android reports a signature conflict or refuses the update, uninstall the older test build and reinstall. Uninstalling clears TVPilot settings and its saved ADB pairing key; you will need to pair your TV again.",fontSize=12.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
+     Text("Version 0.7.3 • Build #123",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("ONE-TIME SIGNING MIGRATION: This release uses TVPilot’s permanent signing key and cannot update the older 0.7.2 test build. Uninstall the older build once, then install this APK. Uninstalling clears TVPilot settings and its saved ADB pairing key; you will need to reconnect and pair your TV again.",fontSize=12.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
@@ -469,8 +498,23 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Text(appsSourceNote,fontSize=11.sp,color=Color(0xFFB9D4EC))
       Text("${tvApps.size} app entries • ${thirdPartyPackages.size} user-installed",fontSize=11.sp,color=Teal)
       val filteredApps=tvApps.filter { it.name.contains(appsSearch,ignoreCase=true) || it.pkg.contains(appsSearch,ignoreCase=true) }
-      if(filteredApps.isEmpty() && !loadingApps) Text(if(tvApps.isEmpty()) "No app list is available yet. Connect the TV and tap Refresh." else "No apps match that search.",fontSize=13.sp,color=Color(0xFFB9D4EC))
-      filteredApps.forEach { app ->
+      val recentApps=recentPackages.mapNotNull { pkg->tvApps.find { it.pkg==pkg } }.filter { it.name.contains(appsSearch,ignoreCase=true) || it.pkg.contains(appsSearch,ignoreCase=true) }
+      val otherApps=filteredApps.filter { it.pkg !in recentPackages }
+      if(recentApps.isNotEmpty()) {
+       Text("Recently Used",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+       Text("Saved on this phone. TVPilot updates this list while connected and monitoring the TV; it cannot track usage while closed.",fontSize=10.sp,color=Color(0xFFB9D4EC))
+       recentApps.forEach { app ->
+        Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0A2038)),border=BorderStroke(1.dp,Color(0xFF28516D))){
+         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+          Column(Modifier.weight(1f)){Text(app.name,fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(app.pkg,fontSize=10.sp,color=Teal)}
+          Button(onClick={runAppCommand(app,"monkey -p ${app.pkg} 1","Launch")},enabled=!busy){Text("Launch")}
+         }
+        }
+       }
+      }
+      if(otherApps.isNotEmpty()) Text("All User-Installed Apps",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+      if(filteredApps.isEmpty() && !loadingApps) Text(if(tvApps.isEmpty()) "No user-installed launchable apps were found. Connect the TV and tap Refresh." else "No apps match that search.",fontSize=13.sp,color=Color(0xFFB9D4EC))
+      otherApps.forEach { app ->
        Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0A2038)),border=BorderStroke(1.dp,Color(0xFF28516D))){
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
          Text(app.name,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color.White)
@@ -498,7 +542,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
        RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}
       }
       Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-       RemoteButton("Apps",Modifier.weight(1f)){run("input keyevent 3")}
+       RemoteButton("Apps",Modifier.weight(1f)){settings=false;appsScreen=true}
        RemoteButton("Power",Modifier.weight(1f)){run("input keyevent 26")}
        RemoteButton("More",Modifier.weight(1f)){settings=true}
       }

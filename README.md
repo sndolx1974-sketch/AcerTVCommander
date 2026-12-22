@@ -15,16 +15,18 @@ TVPilot is a privacy-first Android phone companion for Android TV and Google TV.
 
 ## Current companion features
 
-- Same-Wi-Fi discovery of Android Wireless Debugging pairing and connection services.
+- Same-Wi-Fi discovery for the selected ADB mode: legacy `_adb._tcp` when Wireless Debugging is OFF, or secure Wireless Debugging TLS when it is ON. Discovery now holds a Wi-Fi multicast lock while active.
 - Automatic detection of the TV address and temporary pairing port when the TV exposes its pairing service.
 - User-entered six-digit pairing code and TV-side approval; TVPilot does not bypass authorization.
 - Automatic discovery of the separate connection port after pairing.
 - Secure reconnection using the app's own locally stored ADB key while Wireless Debugging remains enabled.
-- Manual IP/port entry only as a fallback.
+- Legacy Network ADB is the default mode (Wireless Debugging switch OFF); secure Wireless Debugging can be selected as the alternate mode. Legacy ADB is unencrypted and must be used only on a trusted private home network.
+- Manual IP/port entry remains available as a fallback when the TV or router does not advertise ADB services.
 - Read-only device, RAM, storage and Bluetooth diagnostics, with live RAM and swap readings refreshed every 15 seconds while connected.
-- Dedicated Apps screen that discovers TV launcher apps, searches package IDs, launches selected apps and shows package details.
+- Dedicated Apps screen that lists only user-installed apps with TV launcher activities, launches them directly and shows package details.
+- Recently Used apps are saved on the phone and remain listed across TVPilot restarts. The list updates when TVPilot is connected and its memory monitor observes the foreground app; it does not track usage while TVPilot is closed.
 - Optional project-support QR is displayed in this GitHub README only; it has been removed from the app to keep the About screen stable.
-- About advises trying an in-place update first; uninstall only if Android reports a signature conflict, because uninstalling clears saved settings and the ADB pairing key.
+- Build #123 begins a one-time migration to a persistent release signing key. The installed 0.7.2 test build uses a different certificate, so it must be uninstalled once before installing 0.7.3; this clears app settings and the saved ADB pairing key.
 - Launcher guide links: [Projectivy official website](https://projectivylauncher.com/) and [Google Play](https://play.google.com/store/apps/details?id=com.spocky.projengmenu); [FLauncher official GitLab project](https://gitlab.com/flauncher/flauncher) and [Google Play](https://play.google.com/store/apps/details?id=me.efesser.flauncher).
 - Force-stop is restricted to individually confirmed user-installed apps; system apps and launchers are protected. Cache cleaning never clears app data.
 
@@ -61,7 +63,7 @@ Automatic discovery depends on the TV and Wi-Fi router allowing local DNS-SD/mDN
 
 ## Build
 
-Current source version: **0.7.2** (version code 20). The GitHub Actions workflow builds a debug APK with Java 17 and Android SDK 35. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/debug/app-debug.apk.
+Current source version: **0.7.3** (version code 21; planned Build #123). GitHub Actions builds a permanently signed release APK with Java 17 and Android SDK 35. The repository owner must configure these GitHub Actions secrets before the release build can run: `TVPILOT_KEYSTORE_BASE64`, `TVPILOT_KEYSTORE_PASSWORD`, `TVPILOT_KEY_ALIAS`, and `TVPILOT_KEY_PASSWORD`. Keep the keystore and passwords private and retain a secure backup; all future releases must use the same keystore. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/release/app-release.apk.
 
 ## Design principle
 
