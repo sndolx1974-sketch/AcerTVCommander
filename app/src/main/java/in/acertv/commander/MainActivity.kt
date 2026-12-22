@@ -68,6 +68,9 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var pairingGuide by remember{mutableStateOf(false)}
  var paired by remember{mutableStateOf(false)}
  var legacyTcp by remember{mutableStateOf(false)}
+ var manualConnection by remember{mutableStateOf(false)}
+ var pairingServiceFound by remember{mutableStateOf(false)}
+ var pairingDiscoveryStatus by remember{mutableStateOf("Looking for the TV pairing screen on this Wi-Fi…")}
  var connected by remember{mutableStateOf(false)}
  var busy by remember{mutableStateOf(false)}
  var status by remember{mutableStateOf("Not connected")}
@@ -114,8 +117,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   busy=true;status="Pairing securely…"
   scope.launch {
    try {val r=withContext(Dispatchers.IO){AdbClient.pairTls(host.trim(),n,pin,key)}
-    paired=r.isSuccess;output=if(r.isSuccess)"Pairing saved on this phone. Enter the separate connect port and run a check to connect." else "Pairing failed: ${r.exceptionOrNull()?.message}"
-    status=if(r.isSuccess)"Paired" else "Pairing failed";pin=""
+    paired=r.isSuccess;output=if(r.isSuccess)"Pairing saved on this phone. TVPilot will find the separate connection port automatically while Wireless debugging is enabled." else "Pairing failed: ${r.exceptionOrNull()?.message}"
+    status=if(r.isSuccess)"Paired • waiting for automatic connection" else "Pairing failed";pin=""
    }catch(t:Throwable){status="Pairing failed";output=t.message?: "Pairing error"}
    finally{busy=false}
   }
@@ -126,6 +129,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   val resolving=mutableSetOf<String>()
   val attempted=mutableSetOf<String>()
   var discovery: NsdManager.DiscoveryListener? = null
+  var pairingDiscovery: NsdManager.DiscoveryListener? = null
   val listener=object:NsdManager.DiscoveryListener {
    override fun onStartDiscoveryFailed(serviceType:String,errorCode:Int) {
     status="Auto-discovery unavailable; check Wi-Fi and use Settings"
@@ -205,10 +209,60 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   try {
    nsd.discoverServices("_adb-tls-connect._tcp.",NsdManager.PROTOCOL_DNS_SD,listener)
   } catch(_:Throwable) {
-   status="Auto-discovery unavailable; use Settings for manual connection"
+   status="Auto-discovery unavailable; use manual connection fallback in Settings"
+  }
+
+  // Detect the temporary pairing service and fill its address/port.
+  // Pairing still requires the code shown by the TV and TV-side authorization.
+  val pairResolving=mutableSetOf<String>()
+  val pairListener=object:NsdManager.DiscoveryListener {
+   override fun onStartDiscoveryFailed(serviceType:String,errorCode:Int) {
+    pairingDiscoveryStatus="Pairing discovery unavailable • use manual fallback"
+   }
+   override fun onStopDiscoveryFailed(serviceType:String,errorCode:Int) {}
+   override fun onDiscoveryStarted(serviceType:String) {
+    pairingDiscoveryStatus="Searching for the TV pairing screen…"
+   }
+   override fun onDiscoveryStopped(serviceType:String) {}
+   override fun onServiceLost(serviceInfo:NsdServiceInfo) {
+    pairingServiceFound=false
+    pairingDiscoveryStatus="Pairing screen not currently visible"
+   }
+   override fun onServiceFound(serviceInfo:NsdServiceInfo) {
+    if(!serviceInfo.serviceType.contains("_adb-tls-pairing",ignoreCase=true)) return
+    val serviceId=serviceInfo.serviceName
+    if(!pairResolving.add(serviceId)) return
+    try {
+     nsd.resolveService(serviceInfo,object:NsdManager.ResolveListener {
+      override fun onResolveFailed(info:NsdServiceInfo,errorCode:Int) {
+       pairResolving.remove(serviceId)
+      }
+      override fun onServiceResolved(info:NsdServiceInfo) {
+       pairResolving.remove(serviceId)
+       val discoveredHost=info.host?.hostAddress ?: return
+       val discoveredPort=info.port
+       if(discoveredPort !in 1..65535) return
+       host=discoveredHost
+       pairPort=discoveredPort.toString()
+       pairingServiceFound=true
+       pairingDiscoveryStatus="TV pairing screen found • enter the code shown on your TV"
+       save(discoveredHost,discoveredPort.toString(),port)
+      }
+     })
+    } catch(_:Throwable) {
+     pairResolving.remove(serviceId)
+    }
+   }
+  }
+  pairingDiscovery=pairListener
+  try {
+   nsd.discoverServices("_adb-tls-pairing._tcp.",NsdManager.PROTOCOL_DNS_SD,pairListener)
+  } catch(_:Throwable) {
+   pairingDiscoveryStatus="Pairing discovery unavailable • use manual fallback"
   }
   onDispose {
    try { discovery?.let { nsd.stopServiceDiscovery(it) } } catch(_:Throwable) {}
+   try { pairingDiscovery?.let { nsd.stopServiceDiscovery(it) } } catch(_:Throwable) {}
   }
  }
  Scaffold(
@@ -239,23 +293,40 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     }
    }
    if(settings){
-    PanelCard("Connection settings","Secure Wireless debugging and legacy network ADB options"){
-     OutlinedButton(onClick={pairingGuide=true},modifier=Modifier.fillMaxWidth()){Text("First-time pairing guide")}
-
-     OutlinedTextField(host,{host=it},label={Text("TV IP address")},singleLine=true,modifier=Modifier.fillMaxWidth())
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(pairPort,{pairPort=it.filter(Char::isDigit)},label={Text("Pairing port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f));OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Connect port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f))}
-     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      Switch(checked=legacyTcp,onCheckedChange={legacyTcp=it;if(it){port="5555";pairPort="";pin=""}else{port="";}})
-      Column(Modifier.weight(1f)){Text("USB debugging • network ADB",fontWeight=FontWeight.SemiBold);Text("Use plain TCP (usually port 5555) only if your TV firmware supports it.",fontSize=11.sp,color=Color(0xFFB9D4EC))}
+    PanelCard("Connect your TV","Automatic Wi-Fi discovery • TV approval required"){
+     Text(pairingDiscoveryStatus,fontSize=12.sp,color=if(pairingServiceFound)Color(0xFF4CE8B4) else Color(0xFFB9D4EC))
+     if(pairingServiceFound){
+      Text("Found TV: $host  •  Pairing port: $pairPort",fontSize=12.sp,color=Teal)
+      Text("On the TV, keep the Pair device with pairing code screen open. Enter the six-digit code displayed there.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+      OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("Six-digit code shown on TV")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true,modifier=Modifier.fillMaxWidth())
+      Button(onClick={pairTv()},enabled=!busy && pin.length==6,modifier=Modifier.fillMaxWidth()){Text("Pair this phone with the TV")}
+     } else {
+      Text("1. Put your phone and TV on the same Wi-Fi. 2. Turn on Wireless debugging on the TV. 3. Choose Pair device with pairing code. TVPilot will detect the TV address and pairing port; you approve pairing on the TV.",fontSize=11.sp,color=Color(0xFFB9D4EC))
      }
-     if(legacyTcp){Text("Legacy ADB is unencrypted on the local network. Use a trusted private Wi-Fi network and turn USB debugging off when finished. Some TVs do not expose port 5555.",fontSize=11.sp,color=Color(0xFFFFC36B))}
-     else {OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())}
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
+     Text("After pairing, TVPilot discovers the separate connection port and reconnects automatically when the TV is available and still trusts this phone.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+     OutlinedButton(onClick={pairingGuide=true},modifier=Modifier.fillMaxWidth()){Text("Step-by-step TV setup guide")}
+     OutlinedButton(onClick={manualConnection=!manualConnection},modifier=Modifier.fillMaxWidth()){Text(if(manualConnection)"Hide manual connection fallback" else "Manual connection fallback")}
+     if(manualConnection){
+      Text("Use only if your TV does not advertise Wireless debugging services on the local network.",fontSize=11.sp,color=Color(0xFFFFC36B))
+      OutlinedTextField(host,{host=it},label={Text("TV IP address")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      if(!legacyTcp){
+       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(pairPort,{pairPort=it.filter(Char::isDigit)},label={Text("Pairing port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f));OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Connect port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f))}
+       OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("Six-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
+       Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Pair using manual details")}
+      }
+      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       Switch(checked=legacyTcp,onCheckedChange={legacyTcp=it;if(it){port="5555";pairPort="";pin=""}else{port="";}})
+       Column(Modifier.weight(1f)){Text("Legacy network ADB",fontWeight=FontWeight.SemiBold);Text("Plain TCP (often port 5555) only on compatible firmware.",fontSize=11.sp,color=Color(0xFFB9D4EC))}
+      }
+      if(legacyTcp){OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Network ADB port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.fillMaxWidth());Text("Legacy ADB is unencrypted. Use a trusted private Wi-Fi network only and turn debugging off afterwards.",fontSize=11.sp,color=Color(0xFFFFC36B))}
+      Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Connect / Test manually")}
+     }
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
      Text("Version 0.6.5",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
+     OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
      OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Launcher troubleshooting & restore")}
@@ -376,6 +447,20 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  }},confirmButton={TextButton(onClick={ramDialog=false;customCommand="pm trim-caches 1G";customConfirm=true},enabled=!ramLoading){Text("Clear cache")}},dismissButton={Row{if(ramTotalKb>0 && ramAvailableKb*100/ramTotalKb<25)TextButton(onClick={ramDialog=false;helpDialog="force"}){Text("Review background apps")};TextButton(onClick={ramDialog=false}){Text("Close")}}})
  if(restartConfirm)AlertDialog(onDismissRequest={restartConfirm=false},title={Text("Restart TV?")},text={Text("This reboots the television. Continue only if you are sure.")},confirmButton={TextButton(onClick={restartConfirm=false;run("reboot")}){Text("Restart")}},dismissButton={TextButton(onClick={restartConfirm=false}){Text("Cancel")}})
  if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
+ if(helpDialog=="readme") AlertDialog(onDismissRequest={helpDialog=""},title={Text("TVPilot • Read Me")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Text("What TVPilot does",fontWeight=FontWeight.Bold,color=Teal)
+  Text("TVPilot is an Android phone companion for guided Android TV and Google TV diagnostics. It does not install on the television and does not repair it automatically.")
+  Text("Connect",fontWeight=FontWeight.Bold,color=Teal)
+  Text("Keep the phone and TV on the same Wi-Fi. Enable Wireless debugging on the TV. TVPilot searches for the TV's pairing service and detects its temporary pairing port. Open Pair device with pairing code on the TV, enter the code shown there, and approve the pairing on the TV. After pairing, the app discovers the separate connection port and can reconnect while Wireless debugging remains enabled.")
+  Text("Manual fallback",fontWeight=FontWeight.Bold,color=Teal)
+  Text("If the TV does not advertise Wireless debugging services, open Settings → Manual connection fallback. Legacy network ADB is unencrypted and should only be used on a trusted private network. It is not supported by every TV.")
+  Text("Safety",fontWeight=FontWeight.Bold,color=Teal)
+  Text("Green checks are read-only or verified low-risk. Amber actions explain the change and require your approval. Red actions require individual step-by-step confirmation. Cache cleaning must never clear app data. Unknown or system-critical packages must not be disabled.")
+  Text("Privacy and limits",fontWeight=FontWeight.Bold,color=Teal)
+  Text("ADB keys are stored in this app's private storage. Pairing codes are temporary and are not saved. Compatibility and available ADB features depend on TV brand, model and firmware. Review custom commands before running them.")
+  Text("Credits",fontWeight=FontWeight.Bold,color=Teal)
+  Text("Created and owned by Sandeep Chandiok. Development and technical assistance by ChatGPT.")
+ }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="models") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Search your TV model")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
   Text("Compatibility depends on Android version, firmware, Wireless debugging and manufacturer restrictions. Brand support does not guarantee every model.")
   Text("CONFIRMED IN USER TESTING",fontWeight=FontWeight.Bold,color=Color(0xFF4CE8B4)); Text("Acer R4G • Android 14 • Realtek • 2 GB RAM (ADB pairing and core diagnostics)")
