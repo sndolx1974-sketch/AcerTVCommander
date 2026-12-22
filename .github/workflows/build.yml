@@ -48,11 +48,11 @@ jobs:
         run: gradle --no-daemon assembleDebug
 
       - name: Name final APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/TVPilot-v0.6.9-Build${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/TVPilot-v0.7.0-Build${{ github.run_number }}.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TVPilot-APK-v0.6.9-Build${{ github.run_number }}
-          path: app/build/outputs/apk/debug/TVPilot-v0.6.9-Build${{ github.run_number }}.apk
+          name: TVPilot-APK-v0.7.0-Build${{ github.run_number }}
+          path: app/build/outputs/apk/debug/TVPilot-v0.7.0-Build${{ github.run_number }}.apk
           if-no-files-found: error

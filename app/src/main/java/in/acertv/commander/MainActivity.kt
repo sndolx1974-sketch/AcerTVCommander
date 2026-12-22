@@ -411,7 +411,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.6.8",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("Version 0.7.0",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("INSTALLATION CAUTION: For this test APK, uninstall the previous TVPilot version before installing this build. Uninstalling clears TVPilot settings and its saved ADB pairing key; you will need to pair your TV again.",fontSize=12.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
@@ -607,9 +608,11 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   Text("Plume Launcher • You are using this on your Acer R4G. Treat this as user-reported use, not a guarantee for every firmware.")
   TextButton(onClick={uri.openUri("https://github.com/aradhyas8/Plume_Launcher/releases")}){Text("Plume official releases")}
   Text("Projectivy Launcher • Customisable home screen; verify compatibility with your TV firmware.")
-  TextButton(onClick={uri.openUri("https://projectivy.app/")}){Text("Projectivy official website")}
+  TextButton(onClick={uri.openUri("https://projectivylauncher.com/")}){Text("Projectivy official website")}
+  TextButton(onClick={uri.openUri("https://play.google.com/store/apps/details?id=com.spocky.projengmenu")}){Text("Projectivy on Google Play")}
   Text("FLauncher • Open-source alternative; check the project release and device support.")
-  TextButton(onClick={uri.openUri("https://github.com/flauncher/flauncher")}){Text("FLauncher official project")}
+  TextButton(onClick={uri.openUri("https://gitlab.com/flauncher/flauncher")}){Text("FLauncher official project (GitLab)")}
+  TextButton(onClick={uri.openUri("https://play.google.com/store/apps/details?id=me.efesser.flauncher")}){Text("FLauncher on Google Play")}
   Text("Installation: download from the official source, allow installation for that source if Android asks, install, open the launcher, test navigation and Home. Only then choose it as default if the TV offers that option. Keep the stock launcher and setup wizard enabled.")
  }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="troubleshoot") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Launcher troubleshooting & restore")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
