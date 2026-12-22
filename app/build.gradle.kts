@@ -13,8 +13,8 @@ android {
         applicationId = "in.acertv.commander.v05"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.6.7"
+        versionCode = 16
+        versionName = "0.6.8"
     }
 
     buildFeatures {

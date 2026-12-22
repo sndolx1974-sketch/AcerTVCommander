@@ -40,6 +40,10 @@ private val Teal = Color(0xFF35D8D0)
 private val Bg = Color(0xFF061426)
 private val Panel = Color(0xFF102A43)
 private data class TvApp(val name:String,val pkg:String)
+private fun appDisplayName(pkg:String):String {
+ val known=mapOf("com.google.android.youtube.tv" to "YouTube","com.netflix.ninja" to "Netflix","com.amazon.amazonvideo.livingroom" to "Prime Video","com.disney.disneyplus" to "Disney+","in.startv.hotstar" to "JioHotstar","com.spotify.tv.android" to "Spotify","org.xbmc.kodi" to "Kodi","org.videolan.vlc" to "VLC","dev.plume" to "Plume Launcher","com.spocky.projengmenu" to "Projectivy Launcher","com.google.android.apps.tv.launcherx" to "Google TV","com.google.android.tvlauncher" to "Android TV Home","com.android.vending" to "Google Play Store")
+ return known[pkg] ?: pkg.substringAfterLast('.').replace('_',' ').replaceFirstChar { if(it.isLowerCase()) it.titlecase() else it.toString() }
+}
 
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState:Bundle?) {
@@ -95,6 +99,14 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var forceStopApps by remember{mutableStateOf(listOf<String>())}
  var selectedForceStop by remember{mutableStateOf("")}
  var loadingApps by remember{mutableStateOf(false)}
+ var appsScreen by remember{mutableStateOf(false)}
+ var tvApps by remember{mutableStateOf(listOf<TvApp>())}
+ var thirdPartyPackages by remember{mutableStateOf(setOf<String>())}
+ var appsSearch by remember{mutableStateOf("")}
+ var appsError by remember{mutableStateOf("")}
+ var appsSourceNote by remember{mutableStateOf("App list has not been loaded yet.")}
+ var appDetailTarget by remember{mutableStateOf<TvApp?>(null)}
+ var forceStopTarget by remember{mutableStateOf<TvApp?>(null)}
  val key= remember(keyFile){FileKeyProvider(keyFile)}
  val scope= rememberCoroutineScope()
  val clip= androidx.compose.ui.platform.LocalClipboardManager.current
@@ -126,6 +138,70 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    finally{busy=false}
   }
  }
+ fun loadTvApps() {
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null) { appsError="TV connection details are unavailable. Connect or pair your TV in Settings, then return here."; return }
+  if(loadingApps || busy) return
+  loadingApps=true
+  appsError=""
+  scope.launch {
+   try {
+    val command="dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; echo TVPILOT_APPS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null; echo TVPILOT_APPS_END; echo TVPILOT_USER_PACKAGES; pm list packages -3"
+    val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
+    if(!r.isSuccess) {
+     appsError="TVPilot could not read the app list: \${r.stderrText.ifBlank { "ADB command failed." }}"
+     status="App list failed"
+    } else {
+     val raw=r.stdoutText
+     val foregroundSection=raw.substringBefore("TVPILOT_APPS_START")
+     foregroundPackage=Regex("([A-Za-z0-9._]+)/[A-Za-z0-9._$]+").find(foregroundSection)?.groupValues?.get(1).orEmpty()
+     val activitySection=raw.substringAfter("TVPILOT_APPS_START","").substringBefore("TVPILOT_APPS_END")
+     val launchable=activitySection.lines().mapNotNull { Regex("^([A-Za-z0-9._]+)/").find(it.trim())?.groupValues?.get(1) }
+     val userSection=raw.substringAfter("TVPILOT_USER_PACKAGES","")
+     val userPackages=userSection.lines().mapNotNull { Regex("^package:([A-Za-z0-9._]+)$").find(it.trim())?.groupValues?.get(1) }.toSet()
+     thirdPartyPackages=userPackages
+     val packages=if(launchable.isNotEmpty()) launchable.distinct() else userPackages.toList()
+     tvApps=packages.map { TvApp(appDisplayName(it),it) }.sortedBy { it.name.lowercase() }
+     appsSourceNote=if(launchable.isNotEmpty()) "Showing apps with a TV launcher activity. Names are best-effort; exact package IDs are shown for verification." else "This TV did not return launcher activities. Showing user-installed packages instead; some may not open directly."
+     connected=true
+     status="App list ready"
+     output="Loaded \${tvApps.size} TV app entries. \${thirdPartyPackages.size} are user-installed packages."
+     if(tvApps.isEmpty()) appsError="No launchable apps or user-installed packages were returned by the TV."
+    }
+   } catch(t:Throwable) {
+    appsError="Could not load apps: \${t.message ?: t.javaClass.simpleName}. Check that the TV is connected."
+    status="App list failed"
+   } finally { loadingApps=false }
+  }
+ }
+
+ fun runAppCommand(app:TvApp,command:String,successText:String) {
+  if(!app.pkg.matches(Regex("[A-Za-z0-9._]+"))) { appsError="Invalid package identifier; no command was sent."; return }
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null) { appsError="Connect your TV in Settings before running an app action."; return }
+  if(busy) return
+  busy=true
+  appsError="$successText…"
+  scope.launch {
+   try {
+    val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
+    if(r.isSuccess) {
+     connected=true; status=successText
+     output=r.stdoutText.ifBlank { "$successText command completed." }
+     appsError=if(successText=="Launch") "Launch request sent for \${app.name}." else "Force-stop command sent for \${app.name}."
+    } else {
+     status="App action failed"; output=r.stderrText.ifBlank { r.stdoutText }.ifBlank { "The TV rejected the command." }
+     appsError="Could not \${successText.lowercase()} \${app.name}: \${output.take(220)}"
+    }
+   } catch(t:Throwable) {
+    status="App action failed"
+    appsError="Could not \${successText.lowercase()} \${app.name}: \${t.message ?: t.javaClass.simpleName}"
+   } finally { busy=false }
+  }
+ }
+
+ LaunchedEffect(appsScreen) { if(appsScreen && tvApps.isEmpty() && !loadingApps) loadTvApps() }
+
  val context=androidx.compose.ui.platform.LocalContext.current
  DisposableEffect(context) {
   val nsd=context.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -275,12 +351,13 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     Box(Modifier.size(46.dp).background(Color(0xFF073B69),RoundedCornerShape(13.dp)).border(1.dp,Color(0xFF19BCEB),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("✓",fontSize=31.sp,fontWeight=FontWeight.Black,color=Color(0xFF5BFA67))}
     Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=27.sp,color=Color.White);Text("Control, Diagnose & FIX - Google/Android TV",fontSize=11.sp,color=Color(0xFFB8D9F5))}
    }},
-   actions={IconButton(onClick={settings=!settings}){Text("⚙",fontSize=25.sp,color=Color.White)}},
+   actions={IconButton(onClick={settings=!settings;appsScreen=false}){Text("⚙",fontSize=25.sp,color=Color.White)}},
    colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg)
   )},
   bottomBar={NavigationBar(containerColor=Color(0xFF06152B),contentColor=Teal){
-   NavigationBarItem(selected=!settings,onClick={settings=false},icon={Text("⌂",fontSize=23.sp)},label={Text("Home")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
-   NavigationBarItem(selected=settings,onClick={settings=true},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=!settings && !appsScreen,onClick={settings=false;appsScreen=false},icon={Text("⌂",fontSize=23.sp)},label={Text("Home")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=appsScreen,onClick={settings=false;appsScreen=true},icon={Text("▦",fontSize=22.sp)},label={Text("Apps")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=settings,onClick={settings=true;appsScreen=false},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
   }}
  ){pad->
   Column(Modifier.fillMaxSize().padding(pad).verticalScroll(scrollState).padding(horizontal=12.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
@@ -326,7 +403,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.6.5",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("Version 0.6.8",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
      Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
@@ -337,6 +414,38 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
+    }
+   } else if(appsScreen) {
+    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+     PanelCard("Apps on your TV","Browse, search and launch apps over your approved ADB connection"){
+      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       Text(if(connected) "TV connected" else "Connection: $status",fontSize=12.sp,color=if(connected)Color(0xFF4CE8B4) else Color(0xFFFFC36B),modifier=Modifier.weight(1f))
+       OutlinedButton(onClick={loadTvApps()},enabled=!loadingApps && !busy){Text(if(loadingApps)"Loading…" else "Refresh")}
+      }
+      OutlinedTextField(value=appsSearch,onValueChange={appsSearch=it},label={Text("Search app name or package ID")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      if(loadingApps) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+      if(appsError.isNotBlank()) Text(appsError,fontSize=12.sp,color=Color(0xFFFFC36B))
+      Text(appsSourceNote,fontSize=11.sp,color=Color(0xFFB9D4EC))
+      Text("\${tvApps.size} app entries • \${thirdPartyPackages.size} user-installed",fontSize=11.sp,color=Teal)
+      val filteredApps=tvApps.filter { it.name.contains(appsSearch,ignoreCase=true) || it.pkg.contains(appsSearch,ignoreCase=true) }
+      if(filteredApps.isEmpty() && !loadingApps) Text(if(tvApps.isEmpty()) "No app list is available yet. Connect the TV and tap Refresh." else "No apps match that search.",fontSize=13.sp,color=Color(0xFFB9D4EC))
+      filteredApps.forEach { app ->
+       Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0A2038)),border=BorderStroke(1.dp,Color(0xFF28516D))){
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+         Text(app.name,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color.White)
+         Text(app.pkg,fontSize=10.sp,color=Teal)
+         Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+          Button(onClick={runAppCommand(app,"monkey -p \${app.pkg} 1","Launch")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Launch")}
+          OutlinedButton(onClick={appDetailTarget=app},modifier=Modifier.weight(1f)){Text("Details")}
+          val protectedApp=app.pkg in setOf("com.android.tv.settings","com.android.systemui","com.google.android.apps.tv.launcherx","com.google.android.tungsten.setupwraith","com.google.android.tvlauncher","dev.plume","com.spocky.projengmenu") || app.pkg.contains("launcher",ignoreCase=true) || app.pkg.contains("setup",ignoreCase=true)
+          val canForceStop=app.pkg in thirdPartyPackages && app.pkg!=foregroundPackage && !protectedApp
+          TextButton(onClick={forceStopTarget=app},enabled=canForceStop && !busy,modifier=Modifier.weight(1f)){Text(if(protectedApp)"Protected" else if(app.pkg==foregroundPackage)"In use" else if(app.pkg !in thirdPartyPackages)"System" else "Force Stop",fontSize=10.sp)}
+         }
+        }
+       }
+      }
+      Text("Safety: Force Stop is limited to user-installed apps and excludes the detected foreground app and known launchers. It never clears app data, disables or uninstalls apps. Per-app cache clearing is not offered.",fontSize=11.sp,color=Color(0xFFFFC36B))
+     }
     }
    } else {
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -449,6 +558,17 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   if(pct<25 && ramTotalKb>0)Text("Recommended: trim reclaimable cache first. If memory remains low, review background apps. The detected foreground app and known launchers are excluded.",fontSize=12.sp)
  }},confirmButton={TextButton(onClick={ramDialog=false;customCommand="pm trim-caches 1G";customConfirm=true},enabled=!ramLoading){Text("Clear cache")}},dismissButton={Row{if(ramTotalKb>0 && ramAvailableKb*100/ramTotalKb<25)TextButton(onClick={ramDialog=false;helpDialog="force"}){Text("Review background apps")};TextButton(onClick={ramDialog=false}){Text("Close")}}})
  if(restartConfirm)AlertDialog(onDismissRequest={restartConfirm=false},title={Text("Restart TV?")},text={Text("This reboots the television. Continue only if you are sure.")},confirmButton={TextButton(onClick={restartConfirm=false;run("reboot")}){Text("Restart")}},dismissButton={TextButton(onClick={restartConfirm=false}){Text("Cancel")}})
+ appDetailTarget?.let { app ->
+  AlertDialog(onDismissRequest={appDetailTarget=null},title={Text(app.name)},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+   Text("Package ID",fontWeight=FontWeight.Bold,color=Teal)
+   Text(app.pkg,fontSize=12.sp)
+   Text("This is the exact identifier reported by the TV. The display name is best-effort because the basic ADB package listing does not provide the app-store label.")
+   Text("Force Stop is only enabled for user-installed apps that are not the detected foreground app or a protected launcher.")
+  }},confirmButton={TextButton(onClick={appDetailTarget=null}){Text("Close")}})
+ }
+ forceStopTarget?.let { app ->
+  AlertDialog(onDismissRequest={forceStopTarget=null},title={Text("Force Stop • Amber action")},text={Text("Stop \${app.name}?\\n\\nPackage: \${app.pkg}\\n\\nThis closes the app and may interrupt playback or background activity. It does not clear app data or uninstall the app. Continue only if you are not using it.")},confirmButton={TextButton(onClick={forceStopTarget=null;runAppCommand(app,"am force-stop \${app.pkg}","Force Stop")}){Text("Confirm Force Stop")}},dismissButton={TextButton(onClick={forceStopTarget=null}){Text("Cancel")}})
+ }
  if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
  if(helpDialog=="readme") AlertDialog(onDismissRequest={helpDialog=""},title={Text("TVPilot • Read Me")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text("What TVPilot does",fontWeight=FontWeight.Bold,color=Teal)
