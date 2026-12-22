@@ -67,6 +67,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var settings by remember{mutableStateOf(false)}
  var pairingGuide by remember{mutableStateOf(false)}
  var paired by remember{mutableStateOf(false)}
+ var legacyTcp by remember{mutableStateOf(false)}
  var connected by remember{mutableStateOf(false)}
  var busy by remember{mutableStateOf(false)}
  var status by remember{mutableStateOf("Not connected")}
@@ -99,7 +100,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   busy=true;status="Running check…";save(host.trim(),pairPort.trim(),port.trim())
   scope.launch {
    try {
-    val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),n,key).use{it.shell(command)}}
+    val r=withContext(Dispatchers.IO){(if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use{it.shell(command)}}
     output=if(r.isSuccess)r.stdoutText.ifBlank{"Command completed successfully."} else "Command failed (${r.exitCode})\n${r.stderrText}"
     connected=r.isSuccess;status=if(r.isSuccess)"Connected" else "Command failed"
     if(r.isSuccess) { healthSummary=output.take(900); if(scrollToResults) scrollState.animateScrollTo(scrollState.maxValue) }
@@ -234,16 +235,21 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Column(Modifier.weight(1f)){Text(if(connected)"Your TV is connected" else "Connect your TV",fontSize=18.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(if(host.isBlank())"Secure wireless ADB • Same Wi-Fi" else "$host  •  Android TV",fontSize=13.sp,color=Color(0xFFB6D5DD))}
       TextButton(onClick={expanded=!expanded}){Text(if(expanded)"⌃" else "Details",color=Teal)}
      }
-     if(expanded){HorizontalDivider(color=Color(0xFF287E7D));Spacer(Modifier.height(5.dp));Text("IP: ${host.ifBlank{"Not set"}}     Connect port: ${port.ifBlank{"Not set"}}     Pairing port: ${pairPort.ifBlank{"Not set"}}",fontSize=12.sp,color=Color.White);Text("Enable Wireless debugging on the TV and approve secure pairing. TVPilot cannot enable it silently.",fontSize=11.sp,color=Color(0xFFBBD6E4))}
+     if(expanded){HorizontalDivider(color=Color(0xFF287E7D));Spacer(Modifier.height(5.dp));Text("IP: ${host.ifBlank{"Not set"}}     Connect port: ${port.ifBlank{"Not set"}}     Pairing port: ${pairPort.ifBlank{"Not set"}}",fontSize=12.sp,color=Color.White);Text(if(legacyTcp) "Enable USB debugging on the TV. Enter its Wi-Fi IP and network ADB port (usually 5555); accept the RSA authorization prompt on the TV. This works only on compatible firmware." else "Enable Wireless debugging on the TV and approve secure pairing. TVPilot cannot enable it silently.",fontSize=11.sp,color=Color(0xFFBBD6E4))}
     }
    }
    if(settings){
-    PanelCard("Connection settings","Wireless ADB discovery • manual fallback available"){
+    PanelCard("Connection settings","Secure Wireless debugging and legacy network ADB options"){
      OutlinedButton(onClick={pairingGuide=true},modifier=Modifier.fillMaxWidth()){Text("First-time pairing guide")}
 
      OutlinedTextField(host,{host=it},label={Text("TV IP address")},singleLine=true,modifier=Modifier.fillMaxWidth())
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(pairPort,{pairPort=it.filter(Char::isDigit)},label={Text("Pairing port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f));OutlinedTextField(port,{port=it.filter(Char::isDigit)},label={Text("Connect port")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),modifier=Modifier.weight(1f))}
-     OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
+     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      Switch(checked=legacyTcp,onCheckedChange={legacyTcp=it;if(it){port="5555";pairPort="";pin=""}else{port="";}})
+      Column(Modifier.weight(1f)){Text("USB debugging • network ADB",fontWeight=FontWeight.SemiBold);Text("Use plain TCP (usually port 5555) only if your TV firmware supports it.",fontSize=11.sp,color=Color(0xFFB9D4EC))}
+     }
+     if(legacyTcp){Text("Legacy ADB is unencrypted on the local network. Use a trusted private Wi-Fi network and turn USB debugging off when finished. Some TVs do not expose port 5555.",fontSize=11.sp,color=Color(0xFFFFC36B))}
+     else {OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("6-digit pairing code")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())}
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={pairTv()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Pair TV")};Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.weight(1f)){Text("Connect / Test")}}
     }
     PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
@@ -357,7 +363,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   Text("After the first pairing",fontWeight=FontWeight.Bold,color=Teal)
   Text("Leave Wireless debugging enabled when you want automatic same-Wi-Fi reconnection. TVPilot may discover the TV automatically; otherwise use Connect / Test. The TV can change its ports or IP after network changes, so check the displayed values again.")
   Text("If Wireless debugging is missing",fontWeight=FontWeight.Bold,color=Color(0xFFFFC36B))
-  Text("Some TVs and TV boxes do not offer Wireless debugging. Check Developer options and your manufacturer's documentation for an officially supported ADB option. The current TVPilot pairing flow requires Android Wireless debugging; USB debugging by itself is not enough, and TVPilot does not currently provide a USB cable connection mode. If the TV has no supported ADB connection, TVPilot can still offer general guidance, but live diagnostics and TV commands will not work on that device. Do not enable an unknown or unsecured network ADB service just to make it connect.")
+  Text("If Wireless debugging is unavailable, some TV firmware exposes legacy network ADB when USB debugging is enabled. In Connection settings, switch on USB debugging • network ADB, enter the TV Wi-Fi IP and try port 5555. Accept the RSA authorization prompt on the TV. This is not supported by every TV; if it times out or refuses the connection, the firmware may not expose network ADB. USB debugging over a physical cable is not implemented in TVPilot. Legacy network ADB is unencrypted, so use a trusted private network and switch debugging off when finished. Never enable an unknown ADB service just to make it connect.")
   Text("Security reminder",fontWeight=FontWeight.Bold,color=Color(0xFFFFC36B))
   Text("Only pair with your own TV on a trusted network. Never share the six-digit pairing code. You can turn Wireless debugging OFF when finished; automatic reconnection will then stop.")
  }},confirmButton={TextButton(onClick={pairingGuide=false}){Text("Got it")}})
@@ -406,7 +412,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  }},confirmButton={TextButton(onClick={
   if(forceStopApps.isEmpty()){
    val n=port.toIntOrNull()
-   if(host.isNotBlank() && n!=null){loadingApps=true;scope.launch{try{val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),n,key).use{it.shell("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; pm list packages -3")}};val txt=r.stdoutText;foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty();forceStopApps=if(r.isSuccess)txt.lines().map{it.trim().removePrefix("package:")}.filter{it.matches(Regex("[A-Za-z0-9._]+"))}.filterNot{it==foregroundPackage || it in setOf("com.google.android.apps.tv.launcherx","com.spocky.projengmenu","com.android.tv.settings","com.google.android.tungsten.setupwraith")}.distinct().sorted() else emptyList();output=if(r.isSuccess)"Loaded ${forceStopApps.size} apps; foreground app and known launchers excluded." else "Could not load app list.";status=if(r.isSuccess)"App list ready" else "App list failed"}catch(t:Throwable){output=t.message?:"Unable to load apps";status="App list failed"}finally{loadingApps=false}}}
+   if(host.isNotBlank() && n!=null){loadingApps=true;scope.launch{try{val r=withContext(Dispatchers.IO){(if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use{it.shell("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; pm list packages -3")}};val txt=r.stdoutText;foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty();forceStopApps=if(r.isSuccess)txt.lines().map{it.trim().removePrefix("package:")}.filter{it.matches(Regex("[A-Za-z0-9._]+"))}.filterNot{it==foregroundPackage || it in setOf("com.google.android.apps.tv.launcherx","com.spocky.projengmenu","com.android.tv.settings","com.google.android.tungsten.setupwraith")}.distinct().sorted() else emptyList();output=if(r.isSuccess)"Loaded ${forceStopApps.size} apps; foreground app and known launchers excluded." else "Could not load app list.";status=if(r.isSuccess)"App list ready" else "App list failed"}catch(t:Throwable){output=t.message?:"Unable to load apps";status="App list failed"}finally{loadingApps=false}}}
   } else if(selectedForceStop.isNotBlank()){customCommand="am force-stop $selectedForceStop";customConfirm=true;helpDialog=""}
  }){Text(if(forceStopApps.isEmpty())"Load apps" else "Continue")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="adb") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Custom ADB • command library")},text={Column(Modifier.heightIn(max=390.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
