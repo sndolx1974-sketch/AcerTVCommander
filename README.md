@@ -26,7 +26,7 @@ TVPilot is a privacy-first Android phone companion for Android TV and Google TV.
 - Dedicated Apps screen that lists only user-installed apps with TV launcher activities, launches them directly and shows package details.
 - Recently Used apps are saved on the phone and remain listed across TVPilot restarts. The list updates when TVPilot is connected and its memory monitor observes the foreground app; it does not track usage while TVPilot is closed.
 - Optional project-support QR is displayed in this GitHub README only; it has been removed from the app to keep the About screen stable.
-- Build #123 uses a temporary CI signing key so the APK can be produced without the currently failing permanent-keystore setup. This APK cannot update an existing TVPilot installation; uninstall the existing app before installing it. Uninstalling clears app settings and the saved ADB pairing key. Each separately generated CI build uses a different key and may also require uninstalling the prior build.
+- Build #128 (v0.7.3) was produced with a temporary CI signing key. It cannot update an existing TVPilot installation signed with a different key; installing it may require uninstalling the existing app, which clears app settings and the saved ADB pairing key. Each separately generated CI build uses a different temporary key and may also require uninstalling the prior build.
 - Launcher guide links: [Projectivy official website](https://projectivylauncher.com/) and [Google Play](https://play.google.com/store/apps/details?id=com.spocky.projengmenu); [FLauncher official GitLab project](https://gitlab.com/flauncher/flauncher) and [Google Play](https://play.google.com/store/apps/details?id=me.efesser.flauncher).
 - Force-stop is restricted to individually confirmed user-installed apps; system apps and launchers are protected. Cache cleaning never clears app data.
 
@@ -63,7 +63,7 @@ Automatic discovery depends on the TV and Wi-Fi router allowing local DNS-SD/mDN
 
 ## Build
 
-Current source version: **0.7.3** (version code 21; Build #123 target). GitHub Actions uses a temporary CI signing key for this build, so the APK is installable but cannot update an existing installation. Uninstall the existing app first (this clears app settings and saved ADB pairing information). Separately generated CI builds use different signing keys and cannot update one another. Java 17 and Android SDK 35 are used. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/release/app-release.apk.
+Current source version: **0.7.3** (version code 21; **Build #128**, green GitHub Actions run). GitHub Actions uses a temporary CI signing key for this build, so the APK may not update an existing installation signed with another key. If Android requires uninstalling the previous app first, note that this clears app settings and saved ADB pairing information. Separately generated CI builds use different temporary signing keys and cannot update one another. Java 17 and Android SDK 35 are used. Each APK filename and artifact name includes the app version and GitHub Actions build number. The APK is generated at app/build/outputs/apk/release/app-release.apk.
 
 ## Design principle
 
@@ -72,6 +72,8 @@ TVPilot remains lightweight, local-first and non-root. It guides users through c
 
 ## Optional project support
 
-Support is entirely optional. The QR image is provided here in the repository README rather than inside the Android app.
+Support is entirely optional and is a voluntary contribution to the project. Scan the Google Pay QR below to support **Sandeep Chandiok**. There are no paid or locked features; TVPilot's features are not conditional on donating. The UPI ID is intentionally not displayed.
 
-![Optional project support QR code](assets/project-support-qr.png)
+![Google Pay QR for optional project support](assets/project-support-qr.png)
+
+Thank you for supporting TVPilot and its continued development.
