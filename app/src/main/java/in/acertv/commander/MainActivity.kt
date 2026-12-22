@@ -77,6 +77,12 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var customConfirm by remember{mutableStateOf(false)}
  var customCommand by remember{mutableStateOf("")}
  var helpDialog by remember{mutableStateOf("")}
+ var ramDialog by remember{mutableStateOf(false)}
+ var ramLoading by remember{mutableStateOf(false)}
+ var ramTotalKb by remember{mutableStateOf(0L)}
+ var ramAvailableKb by remember{mutableStateOf(0L)}
+ var ramAssessment by remember{mutableStateOf("Not checked")}
+ var foregroundPackage by remember{mutableStateOf("")}
  var forceStopApps by remember{mutableStateOf(listOf<String>())}
  var selectedForceStop by remember{mutableStateOf("")}
  var loadingApps by remember{mutableStateOf(false)}
@@ -261,7 +267,20 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
      NeonPanel("TV Health","Check & monitor your TV",Color(0xFF20D9C9),Modifier.fillMaxWidth()){
       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-       HealthTile("▦ RAM","Tap to read memory",Color(0xFF4CE8B4),Modifier.weight(1f)){run("free -h")}
+       HealthTile("▦ RAM","Tap for RAG assessment",Color(0xFF4CE8B4),Modifier.weight(1f)){
+ ramDialog=true;ramLoading=true
+ scope.launch { try {
+  val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),port.toInt(),key).use{it.shell("grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1")}}
+  if(r.isSuccess){val txt=r.stdoutText
+   ramTotalKb=Regex("MemTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+   ramAvailableKb=Regex("MemAvailable:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+   foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty()
+   val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
+   ramAssessment=when{ramTotalKb==0L->"Unable to assess";pct<10->"RED • Critical memory pressure";pct<25->"AMBER • Memory getting low";else->"GREEN • Memory headroom available"}
+   output="RAM: ${ramAvailableKb/1024} MB available of ${ramTotalKb/1024} MB ($pct%). $ramAssessment"
+  }else{ramAssessment="Unable to read RAM";output=r.stderrText}
+ }catch(t:Throwable){ramAssessment="Connection or read failed";output=t.message?:"RAM check failed"}finally{ramLoading=false} }
+}
        HealthTile("▤ Storage","Check free space",Color(0xFF37D9E7),Modifier.weight(1f)){run("df -h /data")}
       }
       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -309,19 +328,28 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    Spacer(Modifier.height(5.dp))
   }
  }
+
+ if(ramDialog) AlertDialog(onDismissRequest={ramDialog=false},title={Text("TV Health • RAM assessment")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+  if(ramLoading)CircularProgressIndicator()
+  val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
+  val tint=when{ramTotalKb==0L->Color.LightGray;pct<10->Color(0xFFFF5252);pct<25->Color(0xFFFFC247);else->Color(0xFF4CE8B4)}
+  Text(ramAssessment,fontWeight=FontWeight.Bold,color=tint)
+  if(ramTotalKb>0){Text("Available: ${ramAvailableKb/1024} MB of ${ramTotalKb/1024} MB ($pct%)");Text("Used: ${(ramTotalKb-ramAvailableKb).coerceAtLeast(0)/1024} MB")}else Text("RAM readings are not available yet.")
+  if(pct<25 && ramTotalKb>0)Text("Recommended: trim reclaimable cache first. If memory remains low, review background apps. The detected foreground app and known launchers are excluded.",fontSize=12.sp)
+ }},confirmButton={TextButton(onClick={ramDialog=false;customCommand="pm trim-caches 1G";customConfirm=true},enabled=!ramLoading){Text("Clear cache")}},dismissButton={Row{if(ramTotalKb>0 && ramAvailableKb*100/ramTotalKb<25)TextButton(onClick={ramDialog=false;helpDialog="force"}){Text("Review background apps")};TextButton(onClick={ramDialog=false}){Text("Close")}}})
  if(restartConfirm)AlertDialog(onDismissRequest={restartConfirm=false},title={Text("Restart TV?")},text={Text("This reboots the television. Continue only if you are sure.")},confirmButton={TextButton(onClick={restartConfirm=false;run("reboot")}){Text("Restart")}},dismissButton={TextButton(onClick={restartConfirm=false}){Text("Cancel")}})
  if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
  if(helpDialog=="memory") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Memory check")},text={Text("RAM and swap totals and available memory.\nArea: memory subsystem • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="system") AlertDialog(onDismissRequest={helpDialog=""},title={Text("System check")},text={Text("TV model, Android version, internal storage and uptime.\nArea: system and storage • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("printf 'DEVICE '; getprop ro.product.model; printf 'ANDROID '; getprop ro.build.version.release; df -h /data; uptime")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="force") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Force Stop • choose app")},text={Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())) {
-  Text("Third-party apps only. GREEN means candidate, not guaranteed safe while in use.",fontSize=12.sp)
+  Text("Foreground app (${foregroundPackage.ifBlank{"not detected"}}) and known launchers are excluded. Choose only an app you recognise and are not using.",fontSize=12.sp)
   if(loadingApps) CircularProgressIndicator()
   if(forceStopApps.isEmpty() && !loadingApps) Text("Load the installed app list from your TV.",fontSize=12.sp)
-  forceStopApps.forEach { pkg -> Row(Modifier.fillMaxWidth().clickable{selectedForceStop=pkg},verticalAlignment=Alignment.CenterVertically) { RadioButton(selected=selectedForceStop==pkg,onClick={selectedForceStop=pkg}); Column { Text(pkg,fontSize=12.sp); Text("GREEN candidate • third-party app",fontSize=10.sp,color=Color(0xFF4CE8B4)) } } }
+  forceStopApps.forEach { pkg -> Row(Modifier.fillMaxWidth().clickable{selectedForceStop=pkg},verticalAlignment=Alignment.CenterVertically) { RadioButton(selected=selectedForceStop==pkg,onClick={selectedForceStop=pkg}); Column { Text(pkg,fontSize=12.sp); Text("AMBER • verify it is not needed before stopping",fontSize=10.sp,color=Color(0xFFFFC36B)) } } }
  }},confirmButton={TextButton(onClick={
   if(forceStopApps.isEmpty()){
    val n=port.toIntOrNull()
-   if(host.isNotBlank() && n!=null){loadingApps=true;scope.launch{try{val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),n,key).use{it.shell("pm list packages -3")}};forceStopApps=if(r.isSuccess)r.stdoutText.lines().map{it.trim().removePrefix("package:")}.filter{it.matches(Regex("[A-Za-z0-9._]+"))}.distinct().sorted() else emptyList();output=if(r.isSuccess)"Loaded " + forceStopApps.size + " third-party apps." else "Could not load app list.";status=if(r.isSuccess)"App list ready" else "App list failed"}catch(t:Throwable){output=t.message?:"Unable to load apps";status="App list failed"}finally{loadingApps=false}}}
+   if(host.isNotBlank() && n!=null){loadingApps=true;scope.launch{try{val r=withContext(Dispatchers.IO){AdbClient.connectTls(host.trim(),n,key).use{it.shell("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; pm list packages -3")}};val txt=r.stdoutText;foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty();forceStopApps=if(r.isSuccess)txt.lines().map{it.trim().removePrefix("package:")}.filter{it.matches(Regex("[A-Za-z0-9._]+"))}.filterNot{it==foregroundPackage || it in setOf("com.google.android.apps.tv.launcherx","com.spocky.projengmenu","com.android.tv.settings","com.google.android.tungsten.setupwraith")}.distinct().sorted() else emptyList();output=if(r.isSuccess)"Loaded ${forceStopApps.size} apps; foreground app and known launchers excluded." else "Could not load app list.";status=if(r.isSuccess)"App list ready" else "App list failed"}catch(t:Throwable){output=t.message?:"Unable to load apps";status="App list failed"}finally{loadingApps=false}}}
   } else if(selectedForceStop.isNotBlank()){customCommand="am force-stop $selectedForceStop";customConfirm=true;helpDialog=""}
  }){Text(if(forceStopApps.isEmpty())"Load apps" else "Continue")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="adb") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Custom ADB • command library")},text={Column(Modifier.heightIn(max=390.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
