@@ -338,7 +338,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   )
   presets.forEach{item->Column(Modifier.fillMaxWidth().background(Color(0xFF0A2038),RoundedCornerShape(10.dp)).clickable{
    when(item.first){"Force-stop selected app"->{helpDialog="force"};"Restart TV"->{helpDialog="";restartConfirm=true};else->{helpDialog="";run(item.third)}
-  }.padding(10.dp)){Text(item.first,fontWeight=FontWeight.Bold,fontSize=13.sp);Text(item.second,fontSize=11.sp,color=Color(0xFFBBD2E5));if(item.third.isNotBlank())Text(item.third,fontSize=9.sp,color=Teal,maxLines=2,overflow=TextOverflow.Ellipsis)}}
+  }}.padding(10.dp)){Text(item.first,fontWeight=FontWeight.Bold,fontSize=13.sp);Text(item.second,fontSize=11.sp,color=Color(0xFFBBD2E5));if(item.third.isNotBlank())Text(item.third,fontSize=9.sp,color=Teal,maxLines=2,overflow=TextOverflow.Ellipsis)}}
   OutlinedTextField(shellCommand,{shellCommand=it},label={Text("Custom command")},singleLine=true,modifier=Modifier.fillMaxWidth())
   Text("Custom commands are not vetted and may change settings or data.",fontSize=11.sp,color=Color(0xFFFFC36B))
  }},confirmButton={TextButton(onClick={if(shellCommand.isNotBlank()){customCommand=shellCommand.trim();customConfirm=true;helpDialog=""}}){Text("Review command")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
