@@ -775,6 +775,7 @@ suspend fun assessTv() {
        }
       }
      }
+     Button(onClick={helpDialog="optimise"},modifier=Modifier.fillMaxWidth()){Text("Optimise my TV • Guided actions")}
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
       Card(onClick={settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=appsTint)){
        Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp),horizontalAlignment=Alignment.Start){
@@ -861,6 +862,15 @@ suspend fun assessTv() {
   AlertDialog(onDismissRequest={forceStopTarget=null},title={Text("Force Stop • Amber action")},text={Text("Stop ${app.name}?\n\nPackage: ${app.pkg}\n\nThis closes the app and may interrupt playback or background activity. It does not clear app data or uninstall the app. Continue only if you are not using it.")},confirmButton={TextButton(onClick={forceStopTarget=null;runAppCommand(app,"am force-stop ${app.pkg}","Force Stop")}){Text("Confirm Force Stop")}},dismissButton={TextButton(onClick={forceStopTarget=null}){Text("Cancel")}})
  }
  if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
+ if(helpDialog=="optimise") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Optimise your TV")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  Text("SmartTVPilot has already collected the available read-only diagnostics. Choose the improvements you want to review; nothing changes until you approve an action.",fontSize=13.sp)
+  Button(onClick={helpDialog="";settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("Review apps and force-stop selected apps")}
+  OutlinedButton(onClick={helpDialog="";settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("Review storage and safe cleanup")}
+  OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Change or install a launcher")}
+  Text("Disable apps / debloat",fontWeight=FontWeight.Bold,color=Color.White)
+  Text("Not yet available as a guided action. SmartTVPilot must first identify firmware-specific protected packages and verify a recovery route. It will not guess which system apps are safe to disable.",fontSize=12.sp,color=Color(0xFFFFD18A))
+  Text("Safety: no bulk force-stop, cache wipe, app-data clearing, system-app removal or launcher disabling. Review and approve changes individually.",fontSize=12.sp,color=Color(0xFFFFD18A))
+ }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="readme") AlertDialog(onDismissRequest={helpDialog=""},title={Text("TVPilot • Read Me")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text("What TVPilot does",fontWeight=FontWeight.Bold,color=Teal)
   Text("TVPilot is an Android phone companion for guided Android TV and Google TV diagnostics. It does not install on the television and does not repair it automatically.")
