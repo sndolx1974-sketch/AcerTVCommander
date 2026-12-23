@@ -18,6 +18,7 @@ internal object TvOptimisationEngine {
         val device: String,
         val profile: String,
         val backupSaved: Boolean,
+        val animationScales: String,
         val cacheTrim: String,
         val debloat: String,
         val launcher: String,
@@ -28,6 +29,7 @@ internal object TvOptimisationEngine {
             appendLine("Device: $device")
             appendLine("Profile: $profile")
             appendLine("Restore snapshot: ${if (backupSaved) "saved" else "not saved"}")
+            appendLine("Animation settings: $animationScales")
             appendLine("Cache maintenance: $cacheTrim")
             appendLine("App cleanup: $debloat")
             appendLine("Launcher: $launcher")
@@ -50,6 +52,9 @@ internal object TvOptimisationEngine {
             echo __PACKAGES__; pm list packages
             echo __DISABLED__; pm list packages -d
             echo __HOME__; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+            echo __WINDOW_ANIMATION__; settings get global window_animation_scale
+            echo __TRANSITION_ANIMATION__; settings get global transition_animation_scale
+            echo __ANIMATOR_DURATION__; settings get global animator_duration_scale
         """.trimIndent()
         val inventory = shell(inventoryCommand)
         if (!inventory.success) {
@@ -72,7 +77,10 @@ internal object TvOptimisationEngine {
         val disabled = section("__DISABLED__", "__HOME__").lineSequence()
             .map { it.trim().removePrefix("package:") }
             .filter { it.matches(Regex("[A-Za-z0-9._]+")) }.toSet()
-        val home = section("__HOME__").lineSequence().firstOrNull().orEmpty()
+        val home = section("__HOME__", "__WINDOW_ANIMATION__").lineSequence().firstOrNull().orEmpty()
+        val windowScale = section("__WINDOW_ANIMATION__", "__TRANSITION_ANIMATION__").lineSequence().firstOrNull()?.takeIf { it.matches(Regex("[0-9]+(\\.[0-9]+)?")) } ?: "1.0"
+        val transitionScale = section("__TRANSITION_ANIMATION__", "__ANIMATOR_DURATION__").lineSequence().firstOrNull()?.takeIf { it.matches(Regex("[0-9]+(\\.[0-9]+)?")) } ?: "1.0"
+        val animatorScale = section("__ANIMATOR_DURATION__").lineSequence().firstOrNull()?.takeIf { it.matches(Regex("[0-9]+(\\.[0-9]+)?")) } ?: "1.0"
 
         val exactAcerR4g = device.equals("R4_GTV", true) &&
             fingerprint.contains("ACER_NFF/R4_GTV:14/", true)
@@ -88,6 +96,9 @@ internal object TvOptimisationEngine {
             put("android", android)
             put("fingerprint", fingerprint)
             put("homeActivity", home)
+            put("windowAnimationScale", windowScale)
+            put("transitionAnimationScale", transitionScale)
+            put("animatorDurationScale", animatorScale)
             put("installedPackages", JSONArray(packages.sorted()))
             put("disabledPackages", JSONArray(disabled.sorted()))
             put("enabledPackages", JSONArray((packages - disabled).sorted()))
@@ -98,6 +109,11 @@ internal object TvOptimisationEngine {
         val details = mutableListOf<String>()
         details += "Inventory captured: ${packages.size} installed packages; ${disabled.size} already disabled."
         details += "Original Home activity recorded: ${home.ifBlank { "not reported" }}."
+
+        val animationResult = shell("settings put global window_animation_scale 0.5; settings put global transition_animation_scale 0.5; settings put global animator_duration_scale 0.5; echo __VERIFY__; settings get global window_animation_scale; settings get global transition_animation_scale; settings get global animator_duration_scale")
+        val animationValues = animationResult.stdout.lineSequence().filter { it.trim() == "0.5" }.count()
+        val animationScales = if (animationResult.success && animationValues == 3) "Set to 0.5x; original values saved for restore." else "Could not verify all three 0.5x settings: ${animationResult.stderr.ifBlank { animationResult.stdout }}"
+        details += "Animation settings: $animationScales"
 
         // Exact-profile policy currently has no approved package IDs. Unknown profiles also have none.
         val approvedDisablePackages = emptySet<String>()
@@ -129,11 +145,22 @@ internal object TvOptimisationEngine {
             device = listOf(manufacturer, model, device).filter { it.isNotBlank() }.joinToString(" / ").ifBlank { "Unknown TV" },
             profile = profile,
             backupSaved = true,
+            animationScales = animationScales,
             cacheTrim = cacheTrim,
             debloat = debloat,
             launcher = launcher,
             details = details
         )
+    }
+
+    suspend fun restoreAnimationScales(preferences: SharedPreferences, shell: suspend (String) -> ShellResult): ShellResult {
+        val snapshot = latestSnapshot(preferences) ?: return ShellResult(false, stderr = "No restore snapshot exists.")
+        val window = snapshot.optString("windowAnimationScale", "1.0")
+        val transition = snapshot.optString("transitionAnimationScale", "1.0")
+        val animator = snapshot.optString("animatorDurationScale", "1.0")
+        val safe = Regex("[0-9]+(\\.[0-9]+)?")
+        if (!safe.matches(window) || !safe.matches(transition) || !safe.matches(animator)) return ShellResult(false, stderr = "Saved animation values are invalid.")
+        return shell("settings put global window_animation_scale $window; settings put global transition_animation_scale $transition; settings put global animator_duration_scale $animator")
     }
 
     fun latestSnapshot(preferences: SharedPreferences): JSONObject? =
