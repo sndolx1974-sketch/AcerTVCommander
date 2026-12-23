@@ -101,6 +101,11 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var ramUpdatedAt by remember{mutableStateOf("Not yet measured")}
  var ramLastError by remember{mutableStateOf("")}
  var ramAssessment by remember{mutableStateOf("Not checked")}
+ var tvDiagnostics by remember{mutableStateOf<TvDiagnostics?>(null)}
+ var tvRecommendation by remember{mutableStateOf<TvRecommendation?>(null)}
+ var guidancePassages by remember{mutableStateOf(listOf<String>())}
+ var assessmentLoading by remember{mutableStateOf(false)}
+ var recommendationExpanded by remember{mutableStateOf(false)}
  var foregroundPackage by remember{mutableStateOf("")}
  var forceStopApps by remember{mutableStateOf(listOf<String>())}
  var selectedForceStop by remember{mutableStateOf("")}
@@ -250,9 +255,45 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    if(!silent) { output=ramLastError; status="RAM check failed" }
   } finally { ramLoading=false }
  }
+ suspend fun assessTv() {
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null || !connected) return
+  if(assessmentLoading) return
+  assessmentLoading=true
+  try {
+   val command="echo MODEL; getprop ro.product.model; echo ANDROID; getprop ro.build.version.release; echo MEMORY; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; echo STORAGE; df -k /data; echo APPS; pm list packages -3 | wc -l"
+   val r=withContext(Dispatchers.IO) {
+    (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) }
+   }
+   if(r.isSuccess) {
+    val txt=r.stdoutText
+    val model=txt.substringAfter("MODEL","").substringBefore("ANDROID").trim().lineSequence().firstOrNull().orEmpty()
+    val android=txt.substringAfter("ANDROID","").substringBefore("MEMORY").trim().lineSequence().firstOrNull().orEmpty()
+    val total=Regex("MemTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+    val available=Regex("MemAvailable:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+    val storageLine=txt.substringAfter("STORAGE","").substringBefore("APPS").lineSequence().firstOrNull { it.trim().endsWith("/data") }
+    val storageParts=storageLine?.trim()?.split(Regex("\\s+")).orEmpty()
+    val dataTotal=(storageParts.getOrNull(1)?.toLongOrNull()?:0L)
+    val dataAvailable=(storageParts.getOrNull(3)?.toLongOrNull()?:0L)
+    val appCount=txt.substringAfter("APPS","").trim().lineSequence().firstOrNull()?.trim()?.toIntOrNull()?:0
+    val diagnostics=TvDiagnostics(model,android,total,available,dataTotal,dataAvailable,appCount)
+    tvDiagnostics=diagnostics
+    tvRecommendation=TvGuidanceEngine.recommend(diagnostics)
+    guidancePassages=TvGuidanceEngine.retrieve(diagnostics)
+    healthSummary="TV check completed"
+    status="TV check complete"
+   } else {
+    tvRecommendation=TvRecommendation("TV check could not be completed","The TV did not return all required readings. Reconnect and try again.","A fresh read-only check may provide the missing information.","No changes were made.",50,"Limited",listOf(r.stderrText.ifBlank { "The TV rejected the diagnostic request." }),"scan")
+   }
+  } catch(t:Throwable) {
+   if(t is java.util.concurrent.CancellationException) throw t
+   tvRecommendation=TvRecommendation("TV check could not be completed","The connection ended before the scan finished.","Reconnect and try a fresh check.","No changes were made.",50,"Limited",listOf(t.message?:t.javaClass.simpleName),"scan")
+  } finally { assessmentLoading=false }
+ }
  LaunchedEffect(connected,host,port,legacyTcp) {
   if(connected) {
    refreshRam(true)
+   assessTv()
    while(true) { delay(15000); refreshRam(true) }
   }
  }
