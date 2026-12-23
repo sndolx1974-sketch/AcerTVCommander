@@ -127,9 +127,40 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var appsSourceNote by remember{mutableStateOf("App list has not been loaded yet.")}
  var appDetailTarget by remember{mutableStateOf<TvApp?>(null)}
  var forceStopTarget by remember{mutableStateOf<TvApp?>(null)}
+ var maintenanceRunning by remember{mutableStateOf(false)}
+ var maintenanceReport by remember{mutableStateOf("")}
+ val appContext=androidx.compose.ui.platform.LocalContext.current
  val key= remember(keyFile){FileKeyProvider(keyFile)}
  val scope= rememberCoroutineScope()
  val clip= androidx.compose.ui.platform.LocalClipboardManager.current
+
+ fun runSafeMaintenance() {
+  if(maintenanceRunning || busy) return
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null) { settings=true; output="Connect or pair your TV before running maintenance."; return }
+  maintenanceRunning=true
+  status="Preparing safe TV maintenance…"
+  scope.launch {
+   try {
+    val report=TvOptimisationEngine.runSafeMaintenance(
+     appContext.getSharedPreferences("tv_optimisation",Context.MODE_PRIVATE)
+    ) { command ->
+     val result=withContext(Dispatchers.IO) {
+      (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) }
+     }
+     TvOptimisationEngine.ShellResult(result.isSuccess,result.stdoutText,result.stderrText)
+    }
+    maintenanceReport=report.asPlainText()
+    output=maintenanceReport
+    connected=true
+    status="Safe maintenance finished"
+   } catch(t:Throwable) {
+    maintenanceReport="Maintenance stopped: ${t.message ?: t.javaClass.simpleName}. No package or launcher changes were made."
+    output=maintenanceReport
+    status="Maintenance incomplete"
+   } finally { maintenanceRunning=false }
+  }
+ }
 
  fun rememberRecentPackage(pkg:String) {
   if(pkg.isBlank() || !pkg.matches(Regex("[A-Za-z0-9._]+"))) return
@@ -863,13 +894,13 @@ suspend fun assessTv() {
  }
  if(customConfirm)AlertDialog(onDismissRequest={customConfirm=false},title={Text("Execute at your own risk?")},text={Text("This command affects the TV. Force-stopping can interrupt playback or background services.\n\n$customCommand")},confirmButton={TextButton(onClick={customConfirm=false;run(customCommand)}){Text("Execute")}},dismissButton={TextButton(onClick={customConfirm=false}){Text("Cancel")}})
  if(helpDialog=="optimise") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Optimise your TV")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-  Text("SmartTVPilot has already collected the available read-only diagnostics. Choose the improvements you want to review; nothing changes until you approve an action.",fontSize=13.sp)
-  Button(onClick={helpDialog="";settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("Review apps and force-stop selected apps")}
-  OutlinedButton(onClick={helpDialog="";settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("Review storage and safe cleanup")}
-  OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Change or install a launcher")}
-  Text("Disable apps / debloat",fontWeight=FontWeight.Bold,color=Color.White)
-  Text("Not yet available as a guided action. SmartTVPilot must first identify firmware-specific protected packages and verify a recovery route. It will not guess which system apps are safe to disable.",fontSize=12.sp,color=Color(0xFFFFD18A))
-  Text("Safety: no bulk force-stop, cache wipe, app-data clearing, system-app removal or launcher disabling. Review and approve changes individually.",fontSize=12.sp,color=Color(0xFFFFD18A))
+  Text("Run the safe maintenance sequence in the background. SmartTVPilot first records the TV's package and Home-screen state, then requests Android's cache-only trim. Unverified debloating and launcher changes are skipped.",fontSize=13.sp)
+  Button(onClick={helpDialog="";runSafeMaintenance()},enabled=!maintenanceRunning && !busy,modifier=Modifier.fillMaxWidth()){Text(if(maintenanceRunning)"Working…" else "Run safe maintenance")}
+  if(maintenanceReport.isNotBlank()) Text(maintenanceReport,fontSize=12.sp,color=Color(0xFFB9D4EC))
+  OutlinedButton(onClick={helpDialog="";settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("Manage apps")}
+  OutlinedButton(onClick={helpDialog="";settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("Review storage")}
+  OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Launcher options")}
+  Text("Automatic debloating and launcher replacement are being enabled profile by profile. Unknown packages, setup components and firmware-sensitive Home changes are not touched.",fontSize=12.sp,color=Color(0xFFFFD18A))
  }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="readme") AlertDialog(onDismissRequest={helpDialog=""},title={Text("TVPilot • Read Me")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text("What TVPilot does",fontWeight=FontWeight.Bold,color=Teal)
