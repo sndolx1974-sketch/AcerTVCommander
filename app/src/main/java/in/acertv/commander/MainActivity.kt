@@ -121,6 +121,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var storageError by remember{mutableStateOf("")}
  var tvApps by remember{mutableStateOf(listOf<TvApp>())}
  var tvSystemApps by remember{mutableStateOf(listOf<TvApp>())}
+  var disabledSystemPackages by remember{mutableStateOf(setOf<String>())}
  var systemAppsError by remember{mutableStateOf("")}
  var recentPackages by remember { mutableStateOf(initialRecentPackages.split("|").filter { it.isNotBlank() }.distinct().take(12)) }
  var thirdPartyPackages by remember{mutableStateOf(setOf<String>())}
@@ -205,7 +206,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   appsError=""
   scope.launch {
    try {
-    val command="dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; echo TVPILOT_APPS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null; echo TVPILOT_APPS_END; echo TVPILOT_USER_PACKAGES; pm list packages -3; echo TVPILOT_SYSTEM_PACKAGES; pm list packages -s"
+    val command="dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; echo TVPILOT_APPS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null; echo TVPILOT_APPS_END; echo TVPILOT_USER_PACKAGES; pm list packages -3; echo TVPILOT_SYSTEM_PACKAGES; pm list packages -s; echo TVPILOT_DISABLED_PACKAGES; pm list packages -d"
     val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
     if(!r.isSuccess) {
      appsError="SmartTVPilot could not read the app list: ${r.stderrText.ifBlank { "ADB command failed." }}"
@@ -221,18 +222,21 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      thirdPartyPackages=userPackages
      val systemSection=raw.substringAfter("TVPILOT_SYSTEM_PACKAGES","")
      val systemPackages=systemSection.lineSequence().mapNotNull { Regex("^package:([A-Za-z0-9._]+)$").find(it.trim())?.groupValues?.get(1) }.toSet()
-     // No packages are labelled safe-to-disable until an exact model/firmware allowlist is reviewed and tested.
-     val approvedSafeSystemPackages=emptySet<String>()
-     tvSystemApps=(approvedSafeSystemPackages.intersect(systemPackages)).sorted().map { TvApp(appDisplayName(it),it) }
-     systemAppsError=if(tvSystemApps.isEmpty()) "No system packages are currently certified safe to disable for this TV firmware. Unknown packages are protected." else ""
-     val packages=launchable.distinct().filter { it in userPackages }
+     val disabledSection=raw.substringAfter("TVPILOT_DISABLED_PACKAGES","")
+     disabledSystemPackages=disabledSection.lineSequence().mapNotNull { Regex("^package:([A-Za-z0-9._]+)$").find(it.trim())?.groupValues?.get(1) }.toSet()
+     tvSystemApps=systemPackages.sorted().map { TvApp(appDisplayName(it),it) }
+     systemAppsError=if(tvSystemApps.isEmpty()) "The TV returned no system package entries." else ""
+     val packages=launchable.distinct().filter { pkg ->
+      val label=appDisplayName(pkg).lowercase()
+      pkg in userPackages && pkg !in systemPackages && label !in setOf("audiolink","settings","tvmanager","mt","ota","tvmusic") && pkg.substringAfterLast('.').lowercase() !in setOf("audiolink","settings","tvmanager","mt","ota","tvmusic")
+     }
      tvApps=packages.map { TvApp(appDisplayName(it),it) }.sortedBy { it.name.lowercase() }
      recentPackages=recentPackages.filter { it in packages }.distinct().take(12)
      if(foregroundPackage in packages) rememberRecentPackage(foregroundPackage) else saveRecent(recentPackages)
      appsSourceNote="Showing only user-installed apps with a TV launcher activity. System apps, background services and non-launchable packages are hidden."
      connected=true
      status="App list ready"
-     output="Loaded ${tvApps.size} TV app entries. ${thirdPartyPackages.size} are user-installed packages."
+     output="Loaded ${tvApps.size} Remote apps and ${tvSystemApps.size} system packages for Debloat review. No package is automatically marked safe."
      if(tvApps.isEmpty()) appsError="No launchable apps or user-installed packages were returned by the TV."
     }
    } catch(t:Throwable) {
@@ -659,7 +663,7 @@ suspend fun assessTv() {
     }
    } else if(appsScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-     PanelCard("System apps • Debloat","Only apps explicitly approved for this TV model and firmware appear here. Unknown and protected packages stay hidden."){
+     PanelCard("System apps • Debloat","Complete system-package inventory from this TV. Review names, package IDs and current state; unknown packages are not certified safe to disable."){
       Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
        Text(if(connected) "TV connected" else "Connection: $status",fontSize=12.sp,color=if(connected)Color(0xFF4CE8B4) else Color(0xFFFFC36B),modifier=Modifier.weight(1f))
        OutlinedButton(onClick={loadTvApps()},enabled=!loadingApps && !busy){Text(if(loadingApps)"Scanning…" else "Scan TV")}
@@ -667,24 +671,19 @@ suspend fun assessTv() {
       OutlinedTextField(value=appsSearch,onValueChange={appsSearch=it},label={Text("Search system app name or package ID")},singleLine=true,modifier=Modifier.fillMaxWidth())
       if(loadingApps) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
       if(appsError.isNotBlank()) Text(appsError,fontSize=12.sp,color=Color(0xFFFFC36B))
-      Text("${tvSystemApps.size} certified safe-to-disable apps",fontSize=11.sp,color=Teal)
-      val safeSystemApps=tvSystemApps.filter { it.name.contains(appsSearch,ignoreCase=true) || it.pkg.contains(appsSearch,ignoreCase=true) }
-      if(safeSystemApps.isEmpty() && !loadingApps) Text(systemAppsError.ifBlank{"No certified debloatable apps found for this TV."},fontSize=13.sp,color=Color(0xFFFFD18A))
-      safeSystemApps.chunked(2).forEach { pair ->
-       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-        pair.forEach { app ->
-         Card(modifier=Modifier.weight(1f),shape=RoundedCornerShape(13.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0A2038)),border=BorderStroke(1.dp,Color(0xFF28516D))){
-          Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-           Text(app.name,fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White)
-           Text(app.pkg,fontSize=9.sp,color=Teal)
-           Text("Safe to disable",fontSize=10.sp,color=Color(0xFF4CE8B4))
-          }
-         }
+      Text("${tvSystemApps.size} system packages found • ${disabledSystemPackages.size} disabled",fontSize=11.sp,color=Teal)
+      val inventoryApps=tvSystemApps.filter { it.name.contains(appsSearch,ignoreCase=true) || it.pkg.contains(appsSearch,ignoreCase=true) }
+      if(inventoryApps.isEmpty() && !loadingApps) Text(systemAppsError.ifBlank{"No system packages matched your search."},fontSize=13.sp,color=Color(0xFFFFD18A))
+      inventoryApps.forEach { app ->
+       Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0A2038)),border=BorderStroke(1.dp,Color(0xFF28516D))){
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+         Row(verticalAlignment=Alignment.CenterVertically){ Text(app.name,fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White,modifier=Modifier.weight(1f)); Text(if(app.pkg in disabledSystemPackages) "DISABLED" else "ENABLED",fontSize=10.sp,color=if(app.pkg in disabledSystemPackages)Color(0xFFFFC36B) else Color(0xFF4CE8B4)) }
+         Text(app.pkg,fontSize=10.sp,color=Teal)
+         Text("System package • safety not yet certified for this TV",fontSize=10.sp,color=Color(0xFFFFD18A))
         }
-        if(pair.size==1) Spacer(Modifier.weight(1f))
        }
       }
-      Text("A package is shown here only after exact-device testing. Disabling is reversible; system-critical packages, launchers and setup components are excluded.",fontSize=11.sp,color=Color(0xFFFFD18A))
+      Text("Inventory only: no package is labelled safe, and no system app is disabled automatically. Per-app changes require exact-device safeguards and verified rollback.",fontSize=11.sp,color=Color(0xFFFFD18A))
      }
     }
    } else if(remoteScreen) {
@@ -724,12 +723,31 @@ suspend fun assessTv() {
     }
    } else {
     Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
-     Text("TV overview",fontSize=25.sp,fontWeight=FontWeight.Bold,color=Color.White)
-     Text("Your TV at a glance",fontSize=14.sp,color=Color(0xFFB9D4EC))
-     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-      Text(if(assessmentLoading)"Checking…" else if(tvDiagnostics!=null)"Latest check: available" else "No check yet",fontSize=13.sp,color=Color(0xFFB9D4EC),modifier=Modifier.weight(1f))
-      Button(onClick={if(connected)scope.launch{assessTv()}else{settings=true;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false}},enabled=!assessmentLoading && !busy){
-       Text(if(assessmentLoading)"Checking…" else if(connected)"Check my TV" else "Connect")
+     Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102D49)),border=BorderStroke(1.dp,Color(0xFF28607A))){
+      Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+       Text("Your TV, at a glance",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Color.White)
+       Text("Check, understand and safely improve your TV.",fontSize=13.sp,color=Color(0xFFB9D4EC))
+       Row(verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f)){ Text(if(connected) "TV connected" else "Not connected",fontSize=14.sp,fontWeight=FontWeight.Bold,color=if(connected)Color(0xFF4CE8B4) else Color(0xFFFFC36B)); Text(if(connected) status else "Connect to unlock live checks and app controls.",fontSize=11.sp,color=Color(0xFFB9D4EC)) }
+        Button(onClick={if(connected){healthScreen=true;appsScreen=false;remoteScreen=false;storageScreen=false;scope.launch{refreshRam(true);assessTv()}}else{settings=true;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false}},enabled=!assessmentLoading && !busy){Text(if(connected)"Check my TV" else "Connect TV")}
+       }
+      }
+     }
+     Text("What would you like to do?",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)
+     Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
+      HomeActionCard("TV Health","Memory and device checks","♥",Modifier.weight(1f)){healthScreen=true;appsScreen=false;remoteScreen=false;storageScreen=false;scope.launch{refreshRam(true);assessTv()}}
+      HomeActionCard("Debloat","Review system apps","▦",Modifier.weight(1f)){appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false;if(tvSystemApps.isEmpty())loadTvApps()}
+     }
+     Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
+      HomeActionCard("Storage","Check free space","▤",Modifier.weight(1f)){storageScreen=true;appsScreen=false;remoteScreen=false;healthScreen=false;scope.launch{refreshStorage()}}
+      HomeActionCard("Remote","Open your TV apps","⌁",Modifier.weight(1f)){remoteScreen=true;appsScreen=false;storageScreen=false;healthScreen=false;if(tvApps.isEmpty())loadTvApps()}
+     }
+     Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0C2238))){
+      Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+       Text("Safe maintenance",fontSize=15.sp,fontWeight=FontWeight.Bold,color=Teal)
+       Text("Animation speed, cache-only maintenance and a restore snapshot. Review the report after each run.",fontSize=12.sp,color=Color(0xFFB9D4EC))
+       OutlinedButton(onClick={runSafeMaintenance()},enabled=connected && !maintenanceRunning && !busy,modifier=Modifier.fillMaxWidth()){Text(if(maintenanceRunning)"Running maintenance…" else "Run safe maintenance")}
+       if(maintenanceReport.isNotBlank()) Text(maintenanceReport.lines().take(4).joinToString("\n"),fontSize=10.sp,color=Color(0xFFB9D4EC),maxLines=4,overflow=TextOverflow.Ellipsis)
       }
      }
      if(tvDiagnostics!=null){
@@ -887,6 +905,7 @@ suspend fun assessTv() {
 
 }
 
+@Composable private fun HomeActionCard(title:String,subtitle:String,icon:String,modifier:Modifier=Modifier,onClick:()->Unit){ Card(onClick=onClick,modifier=modifier.heightIn(min=104.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102A43)),border=BorderStroke(1.dp,Color(0xFF28516D))){ Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(icon,fontSize=20.sp,color=Teal);Text(title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(subtitle,fontSize=11.sp,color=Color(0xFFB9D4EC))} } }
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
 @OptIn(ExperimentalFoundationApi::class)
  @Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){
