@@ -110,9 +110,23 @@ internal object TvOptimisationEngine {
         details += "Inventory captured: ${packages.size} installed packages; ${disabled.size} already disabled."
         details += "Original Home activity recorded: ${home.ifBlank { "not reported" }}."
 
-        val animationResult = shell("settings put global window_animation_scale 0.5; settings put global transition_animation_scale 0.5; settings put global animator_duration_scale 0.5; echo __VERIFY__; settings get global window_animation_scale; settings get global transition_animation_scale; settings get global animator_duration_scale")
-        val animationValues = animationResult.stdout.lineSequence().filter { it.trim() == "0.5" }.count()
-        val animationScales = if (animationResult.success && animationValues == 3) "Set to 0.5x; original values saved for restore." else "Could not verify all three 0.5x settings: ${animationResult.stderr.ifBlank { animationResult.stdout }}"
+        val animationChecks = listOf(
+            "window_animation_scale" to "Window animation",
+            "transition_animation_scale" to "Transition animation",
+            "animator_duration_scale" to "Animator duration"
+        ).map { (setting, label) ->
+            val result = shell("settings put global $setting 0.5 && settings get global $setting")
+            val actual = result.stdout.trim().lineSequence().lastOrNull().orEmpty()
+            Triple(label, actual, result.success && actual == "0.5")
+        }
+        val passedAnimations = animationChecks.count { it.third }
+        val animationScales = when (passedAnimations) {
+            3 -> "Applied — all three settings verified at 0.5x. Original values saved for restore."
+            0 -> "Blocked — none of the three settings could be verified at 0.5x. Check TV firmware/ADB permissions."
+            else -> "Partially applied — $passedAnimations of 3 settings verified at 0.5x."
+        } + animationChecks.joinToString(separator = "; ", prefix = " (") { (label, actual, ok) ->
+            "$label: ${if (ok) "0.5x" else actual.ifBlank { "unavailable" }}"
+        } + ")"
         details += "Animation settings: $animationScales"
 
         // Exact-profile policy currently has no approved package IDs. Unknown profiles also have none.
