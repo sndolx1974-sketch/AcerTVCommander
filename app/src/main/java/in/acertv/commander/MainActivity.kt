@@ -488,8 +488,8 @@ suspend fun assessTv() {
   )},
   bottomBar={NavigationBar(containerColor=Color(0xFF06152B),contentColor=Teal){
    NavigationBarItem(selected=!settings && !appsScreen && !remoteScreen,onClick={settings=false;appsScreen=false;remoteScreen=false},icon={Text("⌂",fontSize=23.sp)},label={Text("Home")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
-   NavigationBarItem(selected=appsScreen,onClick={settings=false;appsScreen=true;remoteScreen=false},icon={Text("▦",fontSize=22.sp)},label={Text("Apps")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
-   NavigationBarItem(selected=remoteScreen,onClick={settings=false;appsScreen=false;remoteScreen=true},icon={Text("⌁",fontSize=22.sp)},label={Text("Remote")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=appsScreen,onClick={settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},icon={Text("▦",fontSize=22.sp)},label={Text("Apps")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=remoteScreen,onClick={settings=false;appsScreen=false;remoteScreen=true;storageScreen=false;healthScreen=false},icon={Text("⌁",fontSize=22.sp)},label={Text("Remote")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
    NavigationBarItem(selected=settings,onClick={settings=true;appsScreen=false;remoteScreen=false},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
   }}
  ){pad->
@@ -725,8 +725,8 @@ suspend fun assessTv() {
        Text(rec?.confidence ?: "Waiting for scan",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=if(healthNeedsAttention)Color(0xFFFFC36B) else Color(0xFF4CE8A0))
        Button(onClick={
         when(rec?.action){
-         "apps"->{settings=false;appsScreen=true;remoteScreen=false}
-         "storage"->run("df -h /data")
+         "apps"->{settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false}
+         "storage"->{settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false}
          "scan"->scope.launch{assessTv()}
          "none"->{recommendationExpanded=!recommendationExpanded}
          else->if(connected)scope.launch{assessTv()}else{settings=true;appsScreen=false;remoteScreen=false}
@@ -752,14 +752,14 @@ suspend fun assessTv() {
         Text("▣",fontSize=23.sp,color=Color.White);Text("Apps",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Manage installed apps",fontSize=12.sp,color=Color(0xFFBDBDBD))
        }
       }
-      Card(onClick={run("df -h /data")},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
+      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
        Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Text("▤",fontSize=23.sp,color=Color.White);Text("Storage",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Check available space",fontSize=12.sp,color=Color(0xFFBDBDBD))
        }
       }
      }
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-      Card(onClick={ramDialog=true;scope.launch{refreshRam(false)}},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
+      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=true},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
        Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Text("⌁",fontSize=23.sp,color=Color.White);Text("TV health",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Memory and system status",fontSize=12.sp,color=Color(0xFFBDBDBD))
        }
