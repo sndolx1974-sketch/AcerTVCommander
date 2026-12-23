@@ -686,22 +686,51 @@ suspend fun assessTv() {
       Text(if(connected) "Your TV is connected. Let's check what can be improved." else "Connect your TV to get a clear, safe health check.",fontSize=14.sp,color=Color(0xFFB9D4EC))
      }
      val rec=tvRecommendation
-     val healthGood=rec?.confidence=="Good"
-     val healthNeedsAttention=rec?.confidence=="Needs attention"
+     val memoryHealth=tvDiagnostics?.memoryPercentAvailable
+     val storageHealth=tvDiagnostics?.storagePercentAvailable
+     val healthRed=(memoryHealth!=null && memoryHealth<10) || (storageHealth!=null && storageHealth<10)
+     val healthAmber=!healthRed && ((memoryHealth!=null && memoryHealth<25) || (storageHealth!=null && storageHealth<20))
+     val healthGood=memoryHealth!=null && storageHealth!=null && !healthRed && !healthAmber
+     val healthNeedsAttention=healthRed
      val healthTitle=when {
       assessmentLoading -> "Checking your TV…"
+      healthRed -> "TV Health: Needs attention"
+      healthAmber -> "TV Health: Review recommended"
       healthGood -> "TV Health: Good"
-      healthNeedsAttention -> "TV Health: Needs attention"
-      rec!=null -> "TV Health: Check complete"
+      rec!=null -> "TV Health: Partial check"
       connected -> "TV Health: Ready to check"
       else -> "TV Health: Not connected"
      }
      val healthTint=when {
+      healthRed -> Color(0xFFFFE2E2)
+      healthAmber -> Color(0xFFFFEBCB)
       healthGood -> Color(0xFFE7F4E9)
-      healthNeedsAttention -> Color(0xFFFFEBCB)
       else -> Color(0xFF263746)
      }
-     val healthText=if(healthGood)Color(0xFF245B3A) else if(healthNeedsAttention)Color(0xFF805018) else Color.White
+     val healthText=when {
+      healthRed -> Color(0xFF8B2020)
+      healthAmber -> Color(0xFF805018)
+      healthGood -> Color(0xFF245B3A)
+      else -> Color.White
+     }
+     val appsTint=when {
+      memoryHealth==null -> Color(0xFF263746)
+      memoryHealth<10 -> Color(0xFF8B2929)
+      memoryHealth<25 -> Color(0xFF805018)
+      else -> Color(0xFF14583F)
+     }
+     val storageTint=when {
+      storageHealth==null -> Color(0xFF263746)
+      storageHealth<10 -> Color(0xFF8B2929)
+      storageHealth<20 -> Color(0xFF805018)
+      else -> Color(0xFF14583F)
+     }
+     val healthTileTint=when {
+      healthRed -> Color(0xFF8B2929)
+      healthAmber -> Color(0xFF805018)
+      healthGood -> Color(0xFF14583F)
+      else -> Color(0xFF263746)
+     }
      Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=healthTint)){
       Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
        Text(healthTitle,fontSize=23.sp,fontWeight=FontWeight.Bold,color=healthText)
@@ -747,19 +776,19 @@ suspend fun assessTv() {
       }
      }
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-      Card(onClick={settings=false;appsScreen=true;remoteScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
+      Card(onClick={settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=appsTint)){
        Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp),horizontalAlignment=Alignment.Start){
         Text("▣",fontSize=23.sp,color=Color.White);Text("Apps",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Manage installed apps",fontSize=12.sp,color=Color(0xFFBDBDBD))
        }
       }
-      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
+      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=storageTint)){
        Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Text("▤",fontSize=23.sp,color=Color.White);Text("Storage",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Check available space",fontSize=12.sp,color=Color(0xFFBDBDBD))
        }
       }
      }
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=true},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
+      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=true},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=healthTileTint)){
        Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Text("⌁",fontSize=23.sp,color=Color.White);Text("TV health",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Memory and system status",fontSize=12.sp,color=Color(0xFFBDBDBD))
        }
