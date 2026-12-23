@@ -145,7 +145,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   busy=true;status="Pairing securely…"
   scope.launch {
    try {val r=withContext(Dispatchers.IO){AdbClient.pairTls(host.trim(),n,pin,key)}
-    paired=r.isSuccess;output=if(r.isSuccess)"Pairing saved on this phone. TVPilot will find the separate connection port automatically while Wireless debugging is enabled." else "Pairing failed: ${r.exceptionOrNull()?.message}"
+    paired=r.isSuccess;output=if(r.isSuccess)"Pairing saved on this phone. SmartTVPilot will find the separate connection port automatically while Wireless debugging is enabled." else "Pairing failed: ${r.exceptionOrNull()?.message}"
     status=if(r.isSuccess)"Paired • waiting for automatic connection" else "Pairing failed";pin=""
    }catch(t:Throwable){status="Pairing failed";output=t.message?: "Pairing error"}
    finally{busy=false}
@@ -162,7 +162,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     val command="dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1; echo TVPILOT_APPS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null; echo TVPILOT_APPS_END; echo TVPILOT_USER_PACKAGES; pm list packages -3"
     val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
     if(!r.isSuccess) {
-     appsError="TVPilot could not read the app list: ${r.stderrText.ifBlank { "ADB command failed." }}"
+     appsError="SmartTVPilot could not read the app list: ${r.stderrText.ifBlank { "ADB command failed." }}"
      status="App list failed"
     } else {
      val raw=r.stdoutText
@@ -262,7 +262,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  DisposableEffect(context,legacyTcp) {
   val nsd=context.getSystemService(Context.NSD_SERVICE) as NsdManager
   val wifiManager=context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
-  val multicastLock=wifiManager.createMulticastLock("TVPilot-mdns-discovery")
+  val multicastLock=wifiManager.createMulticastLock("SmartTVPilot-mdns-discovery")
   multicastLock.setReferenceCounted(false)
   try { if(!multicastLock.isHeld) multicastLock.acquire() } catch(_:Throwable) {}
   val resolving=mutableSetOf<String>()
@@ -411,7 +411,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   topBar={TopAppBar(
    title={Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
     Box(Modifier.size(46.dp).background(Color(0xFF073B69),RoundedCornerShape(13.dp)).border(1.dp,Color(0xFF19BCEB),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("✓",fontSize=31.sp,fontWeight=FontWeight.Black,color=Color(0xFF5BFA67))}
-    Column{Text("TVPilot",fontWeight=FontWeight.ExtraBold,fontSize=27.sp,color=Color.White);Text("Control, Diagnose & FIX - Google/Android TV",fontSize=11.sp,color=Color(0xFFB8D9F5))}
+    Column{Text("SmartTVPilot",fontWeight=FontWeight.ExtraBold,fontSize=25.sp,color=Color.White);Text("Your TV. Healthier. Smarter. Simpler.",fontSize=11.sp,color=Color(0xFFB8D9F5))}
    }},
    actions={IconButton(onClick={settings=!settings;appsScreen=false}){Text("⚙",fontSize=25.sp,color=Color.White)}},
    colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg)
@@ -431,7 +431,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Column(Modifier.weight(1f)){Text(if(connected)"Your TV is connected" else "Connect your TV",fontSize=18.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(if(host.isBlank())"Secure wireless ADB • Same Wi-Fi" else "$host  •  Android TV",fontSize=13.sp,color=Color(0xFFB6D5DD))}
       TextButton(onClick={expanded=!expanded}){Text(if(expanded)"⌃" else "Details",color=Teal)}
      }
-     if(expanded){HorizontalDivider(color=Color(0xFF287E7D));Spacer(Modifier.height(5.dp));Text("IP: ${host.ifBlank{"Not set"}}     Connect port: ${port.ifBlank{"Not set"}}     Pairing port: ${pairPort.ifBlank{"Not set"}}",fontSize=12.sp,color=Color.White);Text(if(legacyTcp) "Enable USB debugging on the TV. Enter its Wi-Fi IP and network ADB port (usually 5555); accept the RSA authorization prompt on the TV. This works only on compatible firmware." else "Enable Wireless debugging on the TV and approve secure pairing. TVPilot cannot enable it silently.",fontSize=11.sp,color=Color(0xFFBBD6E4))}
+     if(expanded){HorizontalDivider(color=Color(0xFF287E7D));Spacer(Modifier.height(5.dp));Text("IP: ${host.ifBlank{"Not set"}}     Connect port: ${port.ifBlank{"Not set"}}     Pairing port: ${pairPort.ifBlank{"Not set"}}",fontSize=12.sp,color=Color.White);Text(if(legacyTcp) "Enable USB debugging on the TV. Enter its Wi-Fi IP and network ADB port (usually 5555); accept the RSA authorization prompt on the TV. This works only on compatible firmware." else "Enable Wireless debugging on the TV and approve secure pairing. SmartTVPilot cannot enable it silently.",fontSize=11.sp,color=Color(0xFFBBD6E4))}
     }
    }
    if(settings){
@@ -443,7 +443,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(6)},label={Text("Six-digit code shown on TV")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),singleLine=true,modifier=Modifier.fillMaxWidth())
       Button(onClick={pairTv()},enabled=!busy && pin.length==6,modifier=Modifier.fillMaxWidth()){Text("Pair this phone with the TV")}
      } else if(!legacyTcp) {
-      Text("1. Put your phone and TV on the same Wi-Fi. 2. Turn on Wireless debugging on the TV. 3. Choose Pair device with pairing code. TVPilot will detect the TV address and pairing port; you approve pairing on the TV.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+      Text("1. Put your phone and TV on the same Wi-Fi. 2. Turn on Wireless debugging on the TV. 3. Choose Pair device with pairing code. SmartTVPilot will detect the TV address and pairing port; you approve pairing on the TV.",fontSize=11.sp,color=Color(0xFFB9D4EC))
      }
      Text(if(legacyTcp) "Legacy ADB uses the TV IP and network debugging port (usually 5555); no TLS pairing code is used." else "After pairing, TVPilot discovers the separate connection port and reconnects when the TV is available and still trusts this phone.",fontSize=11.sp,color=Color(0xFFB9D4EC))
      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
