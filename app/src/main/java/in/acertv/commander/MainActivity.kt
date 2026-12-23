@@ -533,10 +533,8 @@ suspend fun assessTv() {
    colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg)
   )},
   bottomBar={NavigationBar(containerColor=Color(0xFF06152B),contentColor=Teal){
-   NavigationBarItem(selected=!settings && !appsScreen && !remoteScreen,onClick={settings=false;appsScreen=false;remoteScreen=false},icon={Text("⌂",fontSize=23.sp)},label={Text("Home")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
-   NavigationBarItem(selected=appsScreen,onClick={settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},icon={Text("▦",fontSize=22.sp)},label={Text("Apps")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
-   NavigationBarItem(selected=remoteScreen,onClick={settings=false;appsScreen=false;remoteScreen=true;storageScreen=false;healthScreen=false},icon={Text("⌁",fontSize=22.sp)},label={Text("Remote")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
-   NavigationBarItem(selected=settings,onClick={settings=true;appsScreen=false;remoteScreen=false},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=!settings,onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false},icon={Text("⌂",fontSize=23.sp)},label={Text("Home")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=settings,onClick={settings=true;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
   }}
  ){pad->
   Column(Modifier.fillMaxSize().padding(pad).verticalScroll(scrollState).padding(horizontal=12.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
