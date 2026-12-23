@@ -431,6 +431,9 @@ suspend fun assessTv() {
           status=if(legacyTcp) "Connected • legacy network ADB" else "Connected • secure wireless ADB"
           healthSummary=r.stdoutText
           output=r.stdoutText
+          // Release the connection guard before starting the one-shot post-connect maintenance workflow.
+          busy=false
+          runSafeMaintenance()
          } else {
           connected=false
           status="TV found • pairing may be required"
