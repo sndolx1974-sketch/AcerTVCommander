@@ -81,19 +81,25 @@ internal object TvGuidanceEngine {
         if (storage != null && storage < 10) candidates += 110 to knowledgeBase.first { it.id == "storage-low" }
         else if (storage != null && storage < 20) candidates += 80 to knowledgeBase.first { it.id == "storage-low" }
 
-        if (memory == null || storage == null) {
+        if (memory == null && storage == null) {
             val doc = knowledgeBase.first { it.id == "incomplete" }
             return TvRecommendation("Run a fresh TV check",
-                "There is not enough diagnostic information to make a reliable recommendation yet.",
+                "The TV returned its device details, but not usable memory or storage measurements. Try the check again.",
                 doc.benefit, doc.risk, 50, "Limited",
                 evidence.ifEmpty { listOf("No usable memory or storage readings were returned.") }, "scan")
         }
+        if (memory == null) evidence += "Memory reading unavailable; no memory judgement has been made."
+        if (storage == null) evidence += "Storage reading unavailable; no storage judgement has been made."
         val selected = candidates.maxByOrNull { it.first }
         if (selected == null) {
             val doc = knowledgeBase.first { it.id == "healthy" }
-            return TvRecommendation("No action needed right now",
-                "The latest memory and storage readings do not show a low-space warning. Avoid routine force-stopping or cleanup.",
-                doc.benefit, doc.risk, 10, "Good", evidence, "none")
+            val partial = memory == null || storage == null
+            return TvRecommendation(
+                if (partial) "Review the available TV readings" else "No action needed right now",
+                if (partial) "The readings we could collect do not currently show a warning. One or more checks were unavailable, so this is not a full health clearance."
+                else "The latest memory and storage readings do not show a low-space warning. Avoid routine force-stopping or cleanup.",
+                doc.benefit, doc.risk, if (partial) 35 else 10,
+                if (partial) "Partial check" else "Good", evidence, if (partial) "scan" else "none")
         }
         val doc = selected.second
         val storageIssue = doc.id == "storage-low"
