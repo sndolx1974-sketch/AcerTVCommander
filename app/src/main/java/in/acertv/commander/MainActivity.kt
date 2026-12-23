@@ -588,7 +588,7 @@ suspend fun assessTv() {
      }
     }
     PanelCard("About SmartTVPilot","Your TV. Healthier. Smarter. Simpler.") {
-     Text("Version 0.1.0 • Prototype build 1",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("Version ${BuildConfig.VERSION_NAME} • Prototype • Build ${BuildConfig.BUILD_NUMBER}",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
      Text("A phone companion that helps Android TV and Google TV owners understand their TV, review storage and apps, check TV health, and follow safe, guided optimisation steps.",fontSize=13.sp)
      Text("SmartTVPilot explains what it finds and keeps you in control. Available checks and actions depend on your TV model, Android version and firmware. No performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
