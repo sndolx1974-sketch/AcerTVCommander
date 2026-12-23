@@ -561,6 +561,60 @@ suspend fun assessTv() {
      Image(painter=painterResource(id=R.drawable.project_support_qr),contentDescription="Optional UPI donation QR code",modifier=Modifier.fillMaxWidth().heightIn(max=300.dp).padding(horizontal=24.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
      Text("Scan with any supported UPI app • UPI: schandiok81@okicici",fontSize=11.sp,color=Color(0xFFB9D4EC),textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
     }
+   } else if(storageScreen) {
+    Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+     PanelCard("Storage on your TV","Live internal storage readings. This check is read-only."){
+      Row(verticalAlignment=Alignment.CenterVertically){
+       Text(if(storageLoading)"Checking storage…" else "Internal storage",fontSize=13.sp,color=Teal,modifier=Modifier.weight(1f))
+       OutlinedButton(onClick={scope.launch{refreshStorage()}},enabled=!storageLoading && !busy){Text("Refresh")}
+      }
+      if(storageLoading) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+      if(storageError.isNotBlank()) Text(storageError,fontSize=13.sp,color=Color(0xFFFFC36B))
+      if(storageTotalKb>0L){
+       val freePct=(storageAvailableKb*100L/storageTotalKb).toInt()
+       Text(freePct.toString()+"% available",fontSize=28.sp,fontWeight=FontWeight.Bold,color=if(freePct<10)Color(0xFFFFC36B) else Color(0xFF4CE8B4))
+       LinearProgressIndicator(progress={storageUsedKb.toFloat()/storageTotalKb.toFloat()},modifier=Modifier.fillMaxWidth())
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Used",fontSize=13.sp,color=Color(0xFFB9D4EC));Text((storageUsedKb/1024).toString()+" MB",fontSize=13.sp,color=Color.White)}
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Available",fontSize=13.sp,color=Color(0xFFB9D4EC));Text((storageAvailableKb/1024).toString()+" MB",fontSize=13.sp,color=Color.White)}
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Total",fontSize=13.sp,color=Color(0xFFB9D4EC));Text((storageTotalKb/1024).toString()+" MB",fontSize=13.sp,color=Color.White)}
+       Text(if(freePct<10)"Storage is running low. Review large apps and downloads before removing anything." else if(freePct<20)"Storage space is worth reviewing. Keep app data and system files intact." else "There is no immediate low-storage warning from this reading.",fontSize=13.sp,color=Color.White)
+      } else if(!storageLoading && storageError.isBlank()) Text("Waiting for the TV's storage reading…",fontSize=13.sp,color=Color(0xFFB9D4EC))
+     }
+     PanelCard("Safe next steps","No files, apps or settings are changed by this scan."){
+      OutlinedButton(onClick={settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("Review installed apps")}
+      Text("Avoid deleting Android system folders. Clearing app data can remove sign-ins, settings and downloads. SmartTVPilot will ask before any supported change.",fontSize=12.sp,color=Color(0xFFFFD18A))
+     }
+    }
+   } else if(healthScreen) {
+    Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+     PanelCard("TV Health","Live memory, swap and diagnostic assessment"){
+      Row(verticalAlignment=Alignment.CenterVertically){
+       Text(if(ramLoading || assessmentLoading)"Updating…" else "Device health",fontSize=13.sp,color=Teal,modifier=Modifier.weight(1f))
+       OutlinedButton(onClick={scope.launch{refreshRam(true);assessTv()}},enabled=!ramLoading && !assessmentLoading && !busy){Text("Refresh")}
+      }
+      if(ramLoading || assessmentLoading) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+      val freePct=if(ramTotalKb>0L)ramAvailableKb*100L/ramTotalKb else 0L
+      Text(ramAssessment,fontSize=20.sp,fontWeight=FontWeight.Bold,color=when{ramTotalKb<=0L->Color.LightGray;freePct<10->Color(0xFFFF5252);freePct<25->Color(0xFFFFC247);else->Color(0xFF4CE8B4)})
+      if(ramTotalKb>0L){
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Available memory",fontSize=13.sp,color=Color(0xFFB9D4EC));Text((ramAvailableKb/1024).toString()+" MB of "+(ramTotalKb/1024)+" MB",fontSize=13.sp,color=Color.White)}
+       LinearProgressIndicator(progress={ramAvailableKb.toFloat()/ramTotalKb.toFloat()},modifier=Modifier.fillMaxWidth())
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Swap in use",fontSize=13.sp,color=Color(0xFFB9D4EC));Text(((ramSwapTotalKb-ramSwapFreeKb).coerceAtLeast(0)/1024).toString()+" MB of "+(ramSwapTotalKb/1024)+" MB",fontSize=13.sp,color=Color.White)}
+      } else Text("Memory readings are not available yet.",fontSize=13.sp,color=Color(0xFFB9D4EC))
+      Text("Last updated: "+ramUpdatedAt,fontSize=11.sp,color=Color(0xFFB9D4EC))
+      tvRecommendation?.let { rec ->
+       Divider(color=Color(0xFF35516A))
+       Text("Recommended next step",fontSize=15.sp,fontWeight=FontWeight.Bold,color=Teal)
+       Text(rec.title,fontSize=19.sp,fontWeight=FontWeight.Bold,color=Color.White)
+       Text(rec.explanation,fontSize=13.sp,color=Color(0xFFD0D0D0))
+       Text("Benefit: "+rec.benefit,fontSize=12.sp,color=Color(0xFFB9D4EC))
+       Text("Risk: "+rec.risk,fontSize=12.sp,color=Color(0xFFFFD18A))
+       Text("What the TV reported",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Teal)
+       rec.evidence.forEach{Text("• "+it,fontSize=12.sp,color=Color(0xFFD0D0D0))}
+       guidancePassages.firstOrNull()?.let{Text(it,fontSize=12.sp,color=Color(0xFFB9D4EC))}
+      }
+      if(ramLastError.isNotBlank()) Text(ramLastError,fontSize=12.sp,color=Color(0xFFFFC36B))
+     }
+    }
    } else if(appsScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
      PanelCard("Apps on your TV","Browse, search and launch apps over your approved ADB connection"){
