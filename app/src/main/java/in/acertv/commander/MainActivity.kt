@@ -684,7 +684,7 @@ suspend fun assessTv() {
       Text("A package is shown here only after exact-device testing. Disabling is reversible; system-critical packages, launchers and setup components are excluded.",fontSize=11.sp,color=Color(0xFFFFD18A))
      }
     }
-   }   } else if(remoteScreen) {
+   } else if(remoteScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
      PanelCard("TV remote","Control your TV and open your installed apps"){
       Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
