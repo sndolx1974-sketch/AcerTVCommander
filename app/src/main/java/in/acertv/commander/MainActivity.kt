@@ -472,11 +472,10 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Button(onClick={run("getprop ro.product.model; getprop ro.build.version.release")},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Connect / Test manually")}
      }
     }
-    PanelCard("About TVPilot","Control, Diagnose & FIX - Google/Android TV") {
-     Text("Version 0.7.3 • Build #123",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
-     Text("ONE-TIME SIGNING MIGRATION: This release uses TVPilot’s permanent signing key and cannot update the older 0.7.2 test build. Uninstall the older build once, then install this APK. Uninstalling clears TVPilot settings and its saved ADB pairing key; you will need to reconnect and pair your TV again.",fontSize=12.sp,color=Color(0xFFFFC36B),fontWeight=FontWeight.SemiBold)
-     Text("A free phone companion for guided Android TV diagnostics and user-approved wireless ADB commands.",fontSize=13.sp)
-     Text("Is your Android TV slow? TVPilot helps diagnose memory pressure, identify background apps and guide optimisation on low-memory TVs with 1.5 GB or 2 GB RAM. Results vary by TV and firmware; no performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
+    PanelCard("About SmartTVPilot","Your TV. Healthier. Smarter. Simpler.") {
+     Text("Version 0.1.0 • Prototype build 1",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("A phone companion that helps Android TV and Google TV owners understand their TV, review storage and apps, check TV health, and follow safe, guided optimisation steps.",fontSize=13.sp)
+     Text("SmartTVPilot explains what it finds and keeps you in control. Available checks and actions depend on your TV model, Android version and firmware. No performance improvement is guaranteed.",fontSize=12.sp,color=Color(0xFFB9D4EC))
      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("Read Me • app guide and safety")}
      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("Search your TV model")}
      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Ad-free launchers & installation guides")}
@@ -485,9 +484,9 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
       Text("UPI: schandiok81@okicici",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Development and technical assistance by ChatGPT",fontSize=12.sp,color=Color(0xFFB9D4EC))
      Text("Safety first: Green checks are read-only or verified low-risk. Amber actions require an explanation and your approval. Red actions require step-by-step confirmation.",fontSize=12.sp,color=Color(0xFFB9D4EC))
-     Text("TVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
+     Text("SmartTVPilot guides you. You stay in control of every change.",fontSize=12.sp,color=Teal)
      Spacer(Modifier.height(8.dp))
-     Text("Support TVPilot development • optional",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Teal)
+     Text("Support SmartTVPilot development • optional",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Teal)
      Image(painter=painterResource(id=R.drawable.project_support_qr),contentDescription="Optional UPI donation QR code",modifier=Modifier.fillMaxWidth().heightIn(max=300.dp).padding(horizontal=24.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
      Text("Scan with any supported UPI app • UPI: schandiok81@okicici",fontSize=11.sp,color=Color(0xFFB9D4EC),textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
     }
