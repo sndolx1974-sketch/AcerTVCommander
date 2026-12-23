@@ -722,15 +722,11 @@ suspend fun assessTv() {
    } else {
     Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
      Text("TV overview",fontSize=25.sp,fontWeight=FontWeight.Bold,color=Color.White)
-     Text("A single place to see whether your TV is connected and when its last check was run. Use the dedicated tabs for apps, storage, health and remote control.",fontSize=14.sp,color=Color(0xFFB9D4EC))
-     Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=if(connected)Color(0xFF064B46) else Color(0xFF263746))){
-      Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-       Text(if(connected)"Your TV is connected" else "Your TV is not connected",fontSize=21.sp,fontWeight=FontWeight.Bold,color=Color.White)
-       Text(if(connected) "${host} • Android TV" else "Connect to your TV to begin.",fontSize=13.sp,color=Color(0xFFB9D4EC))
-       Text(if(assessmentLoading)"Checking TV…" else if(tvDiagnostics!=null)"Last check: results available" else "No TV check has been completed yet.",fontSize=13.sp,color=Color.White)
-       Button(onClick={if(connected)scope.launch{assessTv()}else{settings=true;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false}},enabled=!assessmentLoading && !busy,modifier=Modifier.fillMaxWidth()){
-        Text(if(assessmentLoading)"Checking…" else if(connected)"Check my TV" else "Connect my TV")
-       }
+     Text("Your TV at a glance",fontSize=14.sp,color=Color(0xFFB9D4EC))
+     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+      Text(if(assessmentLoading)"Checking…" else if(tvDiagnostics!=null)"Latest check: available" else "No check yet",fontSize=13.sp,color=Color(0xFFB9D4EC),modifier=Modifier.weight(1f))
+      Button(onClick={if(connected)scope.launch{assessTv()}else{settings=true;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false}},enabled=!assessmentLoading && !busy){
+       Text(if(assessmentLoading)"Checking…" else if(connected)"Check my TV" else "Connect")
       }
      }
      if(tvDiagnostics!=null){
@@ -742,7 +738,6 @@ suspend fun assessTv() {
        }
       }
      }
-     Text("Each section has one job. Apps manages system apps. Remote controls the TV and opens your installed apps. Storage checks space. TV Health shows diagnostics.",fontSize=12.sp,color=Color(0xFF80DCCB))
      TextButton(onClick={helpDialog="readme"}){Text("Connection help")}
     }
    }
