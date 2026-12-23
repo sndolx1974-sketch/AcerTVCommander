@@ -719,132 +719,31 @@ suspend fun assessTv() {
       Text("${tvApps.size} user-installed TV apps • two-column grid",fontSize=11.sp,color=Teal)
      }
     }
-   }   } else {
-    Column(verticalArrangement=Arrangement.spacedBy(13.dp)){
-     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-      Text("Make your TV work better",fontSize=25.sp,fontWeight=FontWeight.Bold,color=Color.White)
-      Text(if(connected) "Your TV is connected. Let's check what can be improved." else "Connect your TV to get a clear, safe health check.",fontSize=14.sp,color=Color(0xFFB9D4EC))
-     }
-     val rec=tvRecommendation
-     val memoryHealth=tvDiagnostics?.memoryPercentAvailable
-     val storageHealth=tvDiagnostics?.storagePercentAvailable
-     val healthRed=(memoryHealth!=null && memoryHealth<10) || (storageHealth!=null && storageHealth<10)
-     val healthAmber=!healthRed && ((memoryHealth!=null && memoryHealth<25) || (storageHealth!=null && storageHealth<20))
-     val healthGood=memoryHealth!=null && storageHealth!=null && !healthRed && !healthAmber
-     val healthNeedsAttention=healthRed
-     val healthTitle=when {
-      assessmentLoading -> "Checking your TV…"
-      healthRed -> "TV Health: Needs attention"
-      healthAmber -> "TV Health: Review recommended"
-      healthGood -> "TV Health: Good"
-      rec!=null -> "TV Health: Partial check"
-      connected -> "TV Health: Ready to check"
-      else -> "TV Health: Not connected"
-     }
-     val healthTint=when {
-      healthRed -> Color(0xFFFFE2E2)
-      healthAmber -> Color(0xFFFFEBCB)
-      healthGood -> Color(0xFFE7F4E9)
-      else -> Color(0xFF263746)
-     }
-     val healthText=when {
-      healthRed -> Color(0xFF8B2020)
-      healthAmber -> Color(0xFF805018)
-      healthGood -> Color(0xFF245B3A)
-      else -> Color.White
-     }
-     val appsTint=when {
-      memoryHealth==null -> Color(0xFF263746)
-      memoryHealth<10 -> Color(0xFF8B2929)
-      memoryHealth<25 -> Color(0xFF805018)
-      else -> Color(0xFF14583F)
-     }
-     val storageTint=when {
-      storageHealth==null -> Color(0xFF263746)
-      storageHealth<10 -> Color(0xFF8B2929)
-      storageHealth<20 -> Color(0xFF805018)
-      else -> Color(0xFF14583F)
-     }
-     val healthTileTint=when {
-      healthRed -> Color(0xFF8B2929)
-      healthAmber -> Color(0xFF805018)
-      healthGood -> Color(0xFF14583F)
-      else -> Color(0xFF263746)
-     }
-     Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=healthTint)){
-      Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-       Text(healthTitle,fontSize=23.sp,fontWeight=FontWeight.Bold,color=healthText)
-       Text(when {
-        assessmentLoading -> "Reading memory, internal storage and device details."
-        rec!=null -> if(healthGood) "The latest available readings do not indicate an urgent issue." else rec.explanation
-        connected -> "Your TV is connected. Run a scan to get an evidence-based result."
-        else -> "Connect your TV to begin a read-only assessment."
-       },fontSize=14.sp,color=healthText)
-       if(tvDiagnostics!=null) Text("${tvDiagnostics!!.model.ifBlank { "Android TV" }} • Android ${tvDiagnostics!!.androidVersion.ifBlank { "version unavailable" }}",fontSize=11.sp,color=healthText)
-       Button(onClick={if(connected)scope.launch{assessTv()}else{settings=true;appsScreen=false;remoteScreen=false}},enabled=!assessmentLoading && !busy,modifier=Modifier.fillMaxWidth()){
-        Text(if(assessmentLoading)"Checking…" else if(connected)"Check my TV" else "Connect your TV")
+   } else {
+    Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
+     Text("TV overview",fontSize=25.sp,fontWeight=FontWeight.Bold,color=Color.White)
+     Text("A single place to see whether your TV is connected and when its last check was run. Use the dedicated tabs for apps, storage, health and remote control.",fontSize=14.sp,color=Color(0xFFB9D4EC))
+     Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=if(connected)Color(0xFF064B46) else Color(0xFF263746))){
+      Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+       Text(if(connected)"Your TV is connected" else "Your TV is not connected",fontSize=21.sp,fontWeight=FontWeight.Bold,color=Color.White)
+       Text(if(connected) "${host} • Android TV" else "Connect to your TV to begin.",fontSize=13.sp,color=Color(0xFFB9D4EC))
+       Text(if(assessmentLoading)"Checking TV…" else if(tvDiagnostics!=null)"Last check: results available" else "No TV check has been completed yet.",fontSize=13.sp,color=Color.White)
+       Button(onClick={if(connected)scope.launch{assessTv()}else{settings=true;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false}},enabled=!assessmentLoading && !busy,modifier=Modifier.fillMaxWidth()){
+        Text(if(assessmentLoading)"Checking…" else if(connected)"Check my TV" else "Connect my TV")
        }
       }
      }
-     Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
-      Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-       Text("Recommended action",fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
-       Text(rec?.title ?: "Run your first TV check",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Color.White)
-       Text(rec?.explanation ?: "SmartTVPilot will use the readings returned by your TV to choose the most useful next step.",fontSize=14.sp,color=Color(0xFFD0D0D0))
-       Text(rec?.confidence ?: "Waiting for scan",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=if(healthNeedsAttention)Color(0xFFFFC36B) else Color(0xFF4CE8A0))
-       Button(onClick={
-        when(rec?.action){
-         "apps"->{settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false}
-         "storage"->{settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false}
-         "scan"->scope.launch{assessTv()}
-         "none"->{recommendationExpanded=!recommendationExpanded}
-         else->if(connected)scope.launch{assessTv()}else{settings=true;appsScreen=false;remoteScreen=false}
-        }
-       },enabled=!assessmentLoading && !busy,modifier=Modifier.fillMaxWidth()){
-        Text(if(rec?.action=="none")"View scan details" else if(rec?.action=="apps")"Review apps" else if(rec?.action=="storage")"Review storage" else "Run TV check  →")
-       }
-       if(rec!=null){
-        TextButton(onClick={recommendationExpanded=!recommendationExpanded}){Text(if(recommendationExpanded)"Hide explanation" else "Why this recommendation?")}
-        if(recommendationExpanded){
-         Text("Benefit: ${rec.benefit}",fontSize=13.sp,color=Color(0xFFD0D0D0))
-         Text("Risk: ${rec.risk}",fontSize=13.sp,color=Color(0xFFFFD18A))
-         Text("What the TV reported",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White)
-         rec.evidence.forEach{Text("• $it",fontSize=12.sp,color=Color(0xFFD0D0D0))}
-         guidancePassages.firstOrNull()?.let{Text(it,fontSize=12.sp,color=Color(0xFFB9D4EC))}
-        }
+     if(tvDiagnostics!=null){
+      Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF142B40))){
+       Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Text("Latest check recorded",fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
+        Text("${tvDiagnostics!!.model.ifBlank{"Android TV"}} • Android ${tvDiagnostics!!.androidVersion.ifBlank{"version unavailable"}}",fontSize=12.sp,color=Color(0xFFB9D4EC))
+        Text("Open TV Health for memory, swap and diagnostic details.",fontSize=13.sp,color=Color(0xFFB9D4EC))
        }
       }
      }
-     Button(onClick={helpDialog="optimise"},modifier=Modifier.fillMaxWidth()){Text("Optimise my TV • Guided actions")}
-     Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-      Card(onClick={settings=false;appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=appsTint)){
-       Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp),horizontalAlignment=Alignment.Start){
-        Text("▣",fontSize=23.sp,color=Color.White);Text("Apps",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Manage installed apps",fontSize=12.sp,color=Color(0xFFBDBDBD))
-       }
-      }
-      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=true;healthScreen=false},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=storageTint)){
-       Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        Text("▤",fontSize=23.sp,color=Color.White);Text("Storage",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Check available space",fontSize=12.sp,color=Color(0xFFBDBDBD))
-       }
-      }
-     }
-     Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-      Card(onClick={settings=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=true},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=healthTileTint)){
-       Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        Text("⌁",fontSize=23.sp,color=Color.White);Text("TV health",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Memory and system status",fontSize=12.sp,color=Color(0xFFBDBDBD))
-       }
-      }
-      Card(onClick={settings=false;appsScreen=false;remoteScreen=true},modifier=Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF242424))){
-       Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        Text("⌘",fontSize=23.sp,color=Color.White);Text("TV remote",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Color.White);Text("Control your TV",fontSize=12.sp,color=Color(0xFFBDBDBD))
-       }
-      }
-     }
-     TextButton(onClick={helpDialog="readme"}){Text("Need help connecting or understanding your results?")}
-     if(output!="Your TV results will appear here."){
-      TextButton(onClick={resultsExpanded=!resultsExpanded}){Text(if(resultsExpanded)"Hide latest TV output" else "Show technical details")}
-      if(resultsExpanded)Text(output,fontSize=11.sp,color=Color(0xFFB9D4EC))
-     }
+     Text("Each section has one job. Apps manages system apps. Remote controls the TV and opens your installed apps. Storage checks space. TV Health shows diagnostics.",fontSize=12.sp,color=Color(0xFF80DCCB))
+     TextButton(onClick={helpDialog="readme"}){Text("Connection help")}
     }
    }
    Spacer(Modifier.height(5.dp))
