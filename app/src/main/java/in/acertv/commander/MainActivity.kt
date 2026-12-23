@@ -112,6 +112,13 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var loadingApps by remember{mutableStateOf(false)}
  var appsScreen by remember{mutableStateOf(false)}
  var remoteScreen by remember{mutableStateOf(false)}
+ var storageScreen by remember{mutableStateOf(false)}
+ var healthScreen by remember{mutableStateOf(false)}
+ var storageLoading by remember{mutableStateOf(false)}
+ var storageTotalKb by remember{mutableStateOf(0L)}
+ var storageUsedKb by remember{mutableStateOf(0L)}
+ var storageAvailableKb by remember{mutableStateOf(0L)}
+ var storageError by remember{mutableStateOf("")}
  var tvApps by remember{mutableStateOf(listOf<TvApp>())}
  var recentPackages by remember { mutableStateOf(initialRecentPackages.split("|").filter { it.isNotBlank() }.distinct().take(12)) }
  var thirdPartyPackages by remember{mutableStateOf(setOf<String>())}
@@ -256,7 +263,25 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    if(!silent) { output=ramLastError; status="RAM check failed" }
   } finally { ramLoading=false }
  }
- suspend fun assessTv() {
+  suspend fun refreshStorage() {
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null || !connected) { storageError="Connect your TV before checking storage."; return }
+  if(storageLoading || busy) return
+  storageLoading=true; storageError=""
+  try {
+   val r=withContext(Dispatchers.IO) {
+    (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell("df -k /data") }
+   }
+   if(r.isSuccess) {
+    val line=r.stdoutText.lineSequence().firstOrNull { it.trim().endsWith("/data") }
+    val nums=line?.trim()?.split(Regex("\\\\s+"))?.mapNotNull { it.toLongOrNull() }.orEmpty()
+    if(nums.size>=3) { storageTotalKb=nums[0]; storageUsedKb=nums[1]; storageAvailableKb=nums[2]; storageError="" }
+    else storageError="The TV did not return a readable internal-storage result."
+   } else storageError=r.stderrText.ifBlank { "The TV could not provide storage information." }
+  } catch(t:Throwable) { if(t is java.util.concurrent.CancellationException) throw t; storageError=t.message?:t.javaClass.simpleName }
+  finally { storageLoading=false }
+ }
+suspend fun assessTv() {
   val n=port.toIntOrNull()
   if(host.isBlank() || n==null || !connected) return
   if(assessmentLoading) return
@@ -300,6 +325,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
  }
  LaunchedEffect(appsScreen) { if(appsScreen && tvApps.isEmpty() && !loadingApps) loadTvApps() }
+ LaunchedEffect(storageScreen) { if(storageScreen) refreshStorage() }
+ LaunchedEffect(healthScreen) { if(healthScreen && connected) { refreshRam(true); assessTv() } }
 
  val context=androidx.compose.ui.platform.LocalContext.current
  DisposableEffect(context,legacyTcp) {
