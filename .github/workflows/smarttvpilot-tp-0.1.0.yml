@@ -1,4 +1,4 @@
-name: SmartTVPilot TP-0.1.0 - Prototype CI
+name: SmartTVPilot TP-0.1.0 - Build & Verify
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - project/smarttvpilot-tp-0.1.0
     paths:
       - 'app/**'
+      - 'app/src/main/java/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
