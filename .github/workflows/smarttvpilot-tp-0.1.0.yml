@@ -55,6 +55,10 @@ jobs:
           TV_APK="$(find tv-launcher/app/build/outputs/apk -type f -name '*.apk' -size +0c -print -quit)"
           test -n "$PHONE_APK"
           test -n "$TV_APK"
+          unzip -l "$PHONE_APK" | grep -q 'assets/smarttvpilot-tv-launcher.apk'
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump badging "$PHONE_APK" | grep -q "package: name='com.smarttvpilot.app'"
+          "$AAPT" dump badging "$TV_APK" | grep -q "package: name='com.smarttvpilot.tv'"
           mkdir -p release-apks
           cp "$PHONE_APK" release-apks/SmartTVPilot-Phone-App-debug.apk
           cp "$TV_APK" release-apks/SmartTVPilot-TV-Launcher-debug.apk
