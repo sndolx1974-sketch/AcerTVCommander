@@ -69,6 +69,16 @@ private val panel = Color(0xE61A2A3A)
 private val muted = Color(0xFFB8C6D1)
 private val mint = Color(0xFF55C2A3)
 
+private fun categoryForApp(app: TvApp): String {
+    val id = (app.packageName + " " + app.label).lowercase(Locale.ROOT)
+    return when {
+        listOf("game", "arcade", "playgames").any { it in id } -> "Games"
+        listOf("youtube", "netflix", "primevideo", "disney", "hotstar", "plex", "media", "music", "spotify", "jio").any { it in id } -> "Entertainment"
+        listOf("settings", "file", "browser", "manager", "clean", "system", "update").any { it in id } -> "Tools"
+        else -> "Apps"
+    }
+}
+
 class TvHomeActivity : ComponentActivity() {
     private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -96,6 +106,7 @@ class TvHomeActivity : ComponentActivity() {
                     mutableStateOf(prefs.getStringSet("favorite_packages", emptySet())?.toSet() ?: emptySet())
                 }
                 var showFavoritesOnly by remember { mutableStateOf(false) }
+                var selectedCategory by remember { mutableStateOf("All") }
                 var showManageApps by remember { mutableStateOf(false) }
                 var showSettings by remember { mutableStateOf(false) }
                 var tileSize by remember { mutableStateOf(prefs.getString("tile_size", "Medium") ?: "Medium") }
@@ -111,11 +122,13 @@ class TvHomeActivity : ComponentActivity() {
 
                 SmartTvHome(
                     apps = apps.filter { it.packageName in visiblePackages }
-                        .filter { !showFavoritesOnly || it.packageName in favorites },
+                        .filter { !showFavoritesOnly || it.packageName in favorites }
+                        .filter { selectedCategory == "All" || categoryForApp(it) == selectedCategory },
                     allApps = apps,
                     visiblePackages = visiblePackages,
                     favorites = favorites,
                     showFavoritesOnly = showFavoritesOnly,
+                    selectedCategory = selectedCategory,
                     tileSize = tileSize,
                     backgroundStyle = backgroundStyle,
                     wallpaper = wallpaper,
@@ -135,6 +148,7 @@ class TvHomeActivity : ComponentActivity() {
                         prefs.edit().putStringSet("visible_packages", updated).apply()
                     },
                     onFavoritesFilter = { showFavoritesOnly = it },
+                    onCategory = { selectedCategory = it; showFavoritesOnly = false },
                     onTileSize = {
                         tileSize = it
                         prefs.edit().putString("tile_size", it).apply()
@@ -189,6 +203,7 @@ private fun SmartTvHome(
     visiblePackages: Set<String>,
     favorites: Set<String>,
     showFavoritesOnly: Boolean,
+    selectedCategory: String,
     tileSize: String,
     backgroundStyle: String,
     wallpaper: androidx.compose.ui.graphics.ImageBitmap?,
@@ -201,6 +216,7 @@ private fun SmartTvHome(
     onToggleFavorite: (String) -> Unit,
     onToggleApp: (String, Boolean) -> Unit,
     onFavoritesFilter: (Boolean) -> Unit,
+    onCategory: (String) -> Unit,
     onTileSize: (String) -> Unit,
     onBackgroundStyle: (String) -> Unit,
     onChooseWallpaper: () -> Unit,
@@ -239,6 +255,15 @@ private fun SmartTvHome(
                 Spacer(Modifier.weight(1f))
                 OutlinedButton(onClick = onManageApps) { Text("Manage apps", color = Color.White) }
                 OutlinedButton(onClick = onSettings) { Text("Personalise", color = Color.White) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("All", "Entertainment", "Games", "Tools", "Apps").forEach { category ->
+                    if (selectedCategory == category) {
+                        Button(onClick = { onCategory(category) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text(category) }
+                    } else {
+                        OutlinedButton(onClick = { onCategory(category) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text(category, color = Color.White) }
+                    }
+                }
             }
             if (apps.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -342,7 +367,7 @@ private fun TvAppTile(
     val iconBitmap = remember(app.packageName) { app.icon.toBitmap(width = 96, height = 96).asImageBitmap() }
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus },
         shape = RoundedCornerShape(if (tileSize == "Small") 12.dp else 18.dp),
         color = if (focused) Color(0xFF31536A) else panel,
         contentColor = Color.White,
