@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collect
 import java.io.File
 
 private val Teal = Color(0xFF35D8D0)
@@ -123,6 +124,12 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var tvApps by remember{mutableStateOf(listOf<TvApp>())}
  var launcherLoading by remember{mutableStateOf(false)}
  var launcherError by remember{mutableStateOf("")}
+ var launcherInstallBusy by remember{mutableStateOf(false)}
+ var launcherInstallProgress by remember{mutableStateOf(0f)}
+ var launcherInstallStatus by remember{mutableStateOf("Not checked on this TV")}
+ var launcherInstalledVersion by remember{mutableStateOf("")}
+ var launcherInstallError by remember{mutableStateOf("")}
+ var launcherInstallConfirm by remember{mutableStateOf(false)}
  var tvLaunchers by remember{mutableStateOf(listOf<TvLauncher>())}
  var defaultLauncherPackage by remember{mutableStateOf("")}
  var tvSystemApps by remember{mutableStateOf(listOf<TvApp>())}
@@ -232,6 +239,66 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     }
    } catch(t:Throwable) { launcherError="Launcher scan failed: ${t.message ?: t.javaClass.simpleName}" }
    finally { launcherLoading=false }
+  }
+ }
+
+
+ fun installOrUpdateTvLauncher() {
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null) { launcherInstallError="Connect to your TV before installing SmartTVPilot."; return }
+  if(launcherInstallBusy || busy || launcherLoading) return
+  launcherInstallBusy=true; launcherInstallError=""; launcherInstallProgress=0f
+  launcherInstallStatus="Preparing SmartTVPilot TV launcher…"
+  scope.launch {
+   try {
+    val apk=File(appContext.cacheDir,"smarttvpilot-tv-launcher.apk")
+    withContext(Dispatchers.IO) {
+     appContext.assets.open("smarttvpilot-tv-launcher.apk").use { input -> apk.outputStream().use { output -> input.copyTo(output) } }
+    }
+    require(apk.exists() && apk.length()>0L) { "The TV launcher APK is missing from this phone app build." }
+    val versionCommand="dumpsys package com.smarttvpilot.tv 2>/dev/null | grep -E 'versionCode=|versionName='; pm path com.smarttvpilot.tv 2>/dev/null"
+    val installedBefore=withContext(Dispatchers.IO) {
+     (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { client ->
+      val r=client.shell(versionCommand)
+      if(!r.isSuccess) throw IllegalStateException(r.stderrText.ifBlank { "Could not check the installed launcher version." })
+      val raw=r.stdoutText
+      val code=Regex("versionCode=(\\d+)").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+      val name=Regex("versionName=([^\\s]+)").find(raw)?.groupValues?.get(1).orEmpty()
+      val exists=raw.lineSequence().any { it.trim().startsWith("package:") }
+      Triple(exists,code,name)
+     }
+    }
+    if(installedBefore.first && installedBefore.second != null && installedBefore.second!! >= 1) {
+     launcherInstalledVersion=installedBefore.third.ifBlank { "version code ${installedBefore.second}" }
+    }
+    launcherInstallStatus=if(installedBefore.first) "Updating existing SmartTVPilot installation…" else "Installing SmartTVPilot on your TV…"
+    val result=withContext(Dispatchers.IO) {
+     (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { client ->
+      var finalStatus="Waiting for TV installer…"
+      client.install.install(apk).collect { progress ->
+       launcherInstallProgress=progress.percentage.coerceIn(0f,100f)
+       finalStatus=progress.statusText
+       launcherInstallStatus=progress.statusText.ifBlank { "Installing… ${progress.percentage.toInt()}%" }
+      }
+      finalStatus
+     }
+    }
+    val verified=withContext(Dispatchers.IO) {
+     (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(versionCommand) }
+    }
+    val installedCode=Regex("versionCode=(\\d+)").find(verified.stdoutText)?.groupValues?.get(1)?.toIntOrNull()
+    val installedName=Regex("versionName=([^\\s]+)").find(verified.stdoutText)?.groupValues?.get(1)?.trim()
+    val hasPath=verified.stdoutText.lineSequence().any { it.trim().startsWith("package:") }
+    if(!verified.isSuccess || !hasPath || installedCode != 1) throw IllegalStateException("Installer returned $result, but the TV did not report the expected installed package/version. Re-scan and retry.")
+    launcherInstalledVersion=installedName ?: "0.1.0 (code $installedCode)"
+    launcherInstallProgress=100f
+    launcherInstallStatus="Installed and verified • SmartTVPilot ${launcherInstalledVersion}"
+    connected=true
+    scanLaunchers()
+   } catch(t:Throwable) {
+    launcherInstallError="Installation was not verified: ${t.message ?: t.javaClass.simpleName}. Your current HOME launcher was not changed."
+    launcherInstallStatus="Install incomplete"
+   } finally { launcherInstallBusy=false }
   }
  }
 
@@ -788,6 +855,15 @@ suspend fun assessTv() {
        }
       }
       Text("APK size is the installed APK file size, not total app data or RAM use. Launcher detection and default status are read from this TV over ADB.",fontSize=10.sp,color=Color(0xFF9FB7CA))
+      Text("SmartTVPilot TV launcher • ${if(launcherInstalledVersion.isNotBlank()) "Installed: $launcherInstalledVersion" else "Install status: $launcherInstallStatus"}",fontSize=12.sp,color=Teal,fontWeight=FontWeight.SemiBold)
+      if(launcherInstallBusy) LinearProgressIndicator(progress={launcherInstallProgress/100f},modifier=Modifier.fillMaxWidth())
+      if(launcherInstallError.isNotBlank()) Text(launcherInstallError,fontSize=11.sp,color=Color(0xFFFFC36B))
+      if(launcherInstallStatus.isNotBlank()) Text(launcherInstallStatus,fontSize=10.sp,color=Color(0xFFB9D4EC))
+      Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth()) {
+       OutlinedButton(onClick={launcherInstallConfirm=true},enabled=connected && !launcherInstallBusy && !busy,modifier=Modifier.weight(1f)){Text(if(launcherInstalledVersion.isNotBlank()) "Update TV launcher" else "Install TV launcher")}
+       OutlinedButton(onClick={scanLaunchers()},enabled=connected && !launcherInstallBusy && !launcherLoading && !busy,modifier=Modifier.weight(1f)){Text("Check again")}
+      }
+      Text("Installation requires your confirmation. SmartTVPilot will not select itself as the default Home app or disable the TV's original launcher.",fontSize=10.sp,color=Color(0xFF9FB7CA))
       OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Compare launcher options")}
      }
      Text("What would you like to do?",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)
@@ -928,6 +1004,14 @@ suspend fun assessTv() {
   Text("TVPilot must never silently disable or uninstall a launcher. It should warn RED, show the exact package and recovery command, ask for a separate confirmation, perform one action only, and verify the result before offering another step.")
   Text("When replacing or disabling a pre-installed system launcher, users may need expert help. TVPilot should clearly recommend asking ChatGPT for a device-specific assessment before proceeding. The user should share the exact TV brand/model, Android version, launcher package ID, replacement launcher tested, and the available recovery route. ChatGPT can help assess compatibility, explain the risks and guide the user step by step; do not proceed with a high-risk change when the exact package or recovery path is uncertain.")
  }},confirmButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+
+ if(launcherInstallConfirm) AlertDialog(
+  onDismissRequest={launcherInstallConfirm=false},
+  title={Text("Install SmartTVPilot on your TV?")},
+  text={Text("This transfers and installs the SmartTVPilot TV launcher over your existing ADB connection. It does not change your default Home app, disable the stock launcher, or remove any apps. You can choose the Home app later in TV Settings after testing.")},
+  confirmButton={TextButton(onClick={launcherInstallConfirm=false;installOrUpdateTvLauncher()}){Text("Install / update")}},
+  dismissButton={TextButton(onClick={launcherInstallConfirm=false}){Text("Cancel")}}
+ )
  if(helpDialog=="memory") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Memory check")},text={Text("RAM and swap totals and available memory.\nArea: memory subsystem • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="system") AlertDialog(onDismissRequest={helpDialog=""},title={Text("System check")},text={Text("TV model, Android version, internal storage and uptime.\nArea: system and storage • GREEN • read-only.")},confirmButton={TextButton(onClick={helpDialog="";run("printf 'DEVICE '; getprop ro.product.model; printf 'ANDROID '; getprop ro.build.version.release; df -h /data; uptime")}){Text("Run check")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
  if(helpDialog=="force") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Force Stop • choose app")},text={Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())) {
