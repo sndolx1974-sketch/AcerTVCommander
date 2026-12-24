@@ -15,6 +15,8 @@ val stageTvLauncherDebugApk by tasks.registering(Copy::class) {
 
 val persistentKeystorePath = System.getenv("TVPILOT_KEYSTORE_PATH")
 val hasPersistentSigning = !persistentKeystorePath.isNullOrBlank()
+val smartTvPilotBuildNumber = System.getenv("GITHUB_RUN_NUMBER") ?: "local"
+val smartTvPilotVersionCode = smartTvPilotBuildNumber.toIntOrNull() ?: 1
 
 android {
     sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/smarttvpilot/debugAssets"))
@@ -26,9 +28,9 @@ android {
         applicationId = "com.smarttvpilot.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = smartTvPilotVersionCode
         versionName = "0.1.0"
-        buildConfigField("String", "BUILD_NUMBER", "\"\${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
+        buildConfigField("String", "BUILD_NUMBER", "\"$smartTvPilotBuildNumber\"")
     }
 
     buildFeatures {
