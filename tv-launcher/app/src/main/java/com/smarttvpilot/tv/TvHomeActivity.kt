@@ -103,8 +103,6 @@ private fun SmartTvHome(apps: List<TvApp>, onLaunch: (String) -> Unit) {
 
 @Composable
 private fun TvAppTile(app: TvApp, onClick: () -> Unit) {
-    varFocusedTile()
-    androidx.compose.foundation.clickable
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().focusable(),
@@ -121,6 +119,3 @@ private fun TvAppTile(app: TvApp, onClick: () -> Unit) {
         }
     }
 }
-
-@Composable
-private fun varFocusedTile() { }
