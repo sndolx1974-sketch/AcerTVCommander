@@ -1,4 +1,4 @@
-name: SmartTVPilot TP-0.1.0 - Build & Verify
+name: SmartTVPilot TP-0.1.0 - Signed Release Build & Verify
 
 on:
   push:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    name: Build phone app and TV launcher
+    name: Build and sign phone app with bundled TV launcher
     runs-on: ubuntu-latest
     steps:
       - name: Checkout project branch
@@ -45,6 +45,30 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Prepare permanent release signing key
+        shell: bash
+        env:
+          TVPILOT_KEYSTORE_BASE64: ${{ secrets.TVPILOT_KEYSTORE_BASE64 }}
+          TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
+          TVPILOT_KEY_ALIAS: ${{ secrets.TVPILOT_KEY_ALIAS }}
+          TVPILOT_KEY_PASSWORD: ${{ secrets.TVPILOT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$TVPILOT_KEYSTORE_BASE64"
+          test -n "$TVPILOT_KEYSTORE_PASSWORD"
+          test -n "$TVPILOT_KEY_ALIAS"
+          test -n "$TVPILOT_KEY_PASSWORD"
+          KEYSTORE="$RUNNER_TEMP/smarttvpilot-release.jks"
+          printf '%s' "$TVPILOT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$TVPILOT_KEYSTORE_PASSWORD" -alias "$TVPILOT_KEY_ALIAS" >/dev/null
+          {
+            echo "TVPILOT_KEYSTORE_PATH=$KEYSTORE"
+            echo "TVPILOT_KEYSTORE_PASSWORD=$TVPILOT_KEYSTORE_PASSWORD"
+            echo "TVPILOT_KEY_ALIAS=$TVPILOT_KEY_ALIAS"
+            echo "TVPILOT_KEY_PASSWORD=$TVPILOT_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Prepare six bundled scenic wallpapers
         shell: bash
         run: |
@@ -59,28 +83,39 @@ jobs:
           curl -fL --retry 3 "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1920&q=78" -o "$RES/wallpaper_misty_hills.jpg"
           test "$(find "$RES" -maxdepth 1 -name 'wallpaper_*.jpg' | wc -l)" -eq 6
 
-      - name: Assemble both APKs
-        run: gradle --no-daemon :app:assembleDebug :tv-launcher:assembleDebug
+      - name: Assemble signed release APKs
+        run: gradle --no-daemon :tv-launcher:assembleRelease :app:assembleRelease
 
-      - name: Verify and stage both APKs
+      - name: Verify package IDs, bundled launcher, and matching signatures
         shell: bash
         run: |
           set -euo pipefail
-          PHONE_APK="$(find app/build/outputs/apk -type f -name '*.apk' -size +0c -print -quit)"
+          PHONE_APK="$(find app/build/outputs/apk/release -type f -name '*.apk' -size +0c -print -quit)"
+          LAUNCHER_APK="$(find tv-launcher/app/build/outputs/apk/release -type f -name '*.apk' -size +0c -print -quit)"
           test -n "$PHONE_APK"
-          unzip -p "$PHONE_APK" assets/smarttvpilot-tv-launcher.apk > /tmp/smarttvpilot-tv-launcher.apk
-          test -s /tmp/smarttvpilot-tv-launcher.apk
+          test -n "$LAUNCHER_APK"
+          unzip -p "$PHONE_APK" assets/smarttvpilot-tv-launcher.apk > "$RUNNER_TEMP/smarttvpilot-tv-launcher.apk"
+          test -s "$RUNNER_TEMP/smarttvpilot-tv-launcher.apk"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging "$PHONE_APK" | grep -q "package: name='com.smarttvpilot.app'"
-          "$AAPT" dump badging /tmp/smarttvpilot-tv-launcher.apk | grep -q "package: name='com.smarttvpilot.tv'"
+          "$AAPT" dump badging "$RUNNER_TEMP/smarttvpilot-tv-launcher.apk" | grep -q "package: name='com.smarttvpilot.tv'"
+          PHONE_CERT="$("$APKSIGNER" verify --print-certs "$PHONE_APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+          LAUNCHER_CERT="$("$APKSIGNER" verify --print-certs "$RUNNER_TEMP/smarttvpilot-tv-launcher.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+          test -n "$PHONE_CERT"
+          test -n "$LAUNCHER_CERT"
+          test "$PHONE_CERT" = "$LAUNCHER_CERT"
           mkdir -p release-apks
-          cp "$PHONE_APK" release-apks/SmartTVPilot-Phone-App-debug.apk
+          cp "$PHONE_APK" "release-apks/SmartTVPilot-0.1.0-release-${GITHUB_RUN_NUMBER}.apk"
+          echo "Verified phone package: com.smarttvpilot.app"
+          echo "Verified bundled TV launcher package: com.smarttvpilot.tv"
+          echo "Verified matching signing certificate SHA-256: $PHONE_CERT"
           ls -lh release-apks/
 
       - name: Upload SmartTVPilot phone app (TV launcher bundled inside)
         uses: actions/upload-artifact@v4
         with:
-          name: SmartTVPilot-TP-0.1.0-debug-${{ github.run_number }}
-          path: release-apks/SmartTVPilot-Phone-App-debug.apk
+          name: SmartTVPilot-0.1.0-release-${{ github.run_number }}
+          path: release-apks/SmartTVPilot-0.1.0-release-${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 14
