@@ -74,7 +74,7 @@ android {
     }
 }
 
-tasks.named("preDebugBuild").configure {
+tasks.matching { it.name == "preDebugBuild" }.configureEach {
     dependsOn(stageTvLauncherDebugApk)
 }
 
