@@ -4,7 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val stageTvLauncherDebugApk by tasks.registering(Copy::class) {
+    dependsOn(":tv-launcher:assembleDebug")
+    from(project(":tv-launcher").layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+    into(layout.buildDirectory.dir("generated/smarttvpilot/debugAssets"))
+    rename { "smarttvpilot-tv-launcher.apk" }
+}
+
 android {
+    sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/smarttvpilot/debugAssets"))
     // Internal Kotlin package is retained temporarily to keep the proven ADB code stable.
     namespace = "in.acertv.commander"
     compileSdk = 35
@@ -64,6 +72,10 @@ android {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
     }
+}
+
+tasks.named("preDebugBuild").configure {
+    dependsOn(stageTvLauncherDebugApk)
 }
 
 dependencies {
