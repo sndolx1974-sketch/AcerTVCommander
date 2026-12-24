@@ -2,13 +2,17 @@ package com.smarttvpilot.tv
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +21,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,8 +32,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,10 +49,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class TvApp(
     val label: String,
@@ -54,7 +64,24 @@ private data class TvApp(
     val icon: Drawable
 )
 
+private val ink = Color(0xFF0B1420)
+private val panel = Color(0xE61A2A3A)
+private val muted = Color(0xFFB8C6D1)
+private val mint = Color(0xFF55C2A3)
+
 class TvHomeActivity : ComponentActivity() {
+    private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                getSharedPreferences("smarttvpilot_launcher", MODE_PRIVATE).edit().putString("wallpaper_uri", uri.toString()).apply()
+                recreate()
+            } catch (_: Exception) {
+                // Keep the current background if the provider does not grant a persistent URI.
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -65,19 +92,61 @@ class TvHomeActivity : ComponentActivity() {
                 var visiblePackages by remember {
                     mutableStateOf(savedVisible?.toSet() ?: apps.map { it.packageName }.toSet())
                 }
+                var favorites by remember {
+                    mutableStateOf(prefs.getStringSet("favorite_packages", emptySet())?.toSet() ?: emptySet())
+                }
+                var showFavoritesOnly by remember { mutableStateOf(false) }
                 var showManageApps by remember { mutableStateOf(false) }
+                var showSettings by remember { mutableStateOf(false) }
+                var tileSize by remember { mutableStateOf(prefs.getString("tile_size", "Medium") ?: "Medium") }
+                var backgroundStyle by remember { mutableStateOf(prefs.getString("background_style", "Midnight") ?: "Midnight") }
+                val wallpaperUri = remember { prefs.getString("wallpaper_uri", null) }
+                val wallpaper = remember(wallpaperUri) {
+                    try {
+                        wallpaperUri?.let { uri ->
+                            contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                        }
+                    } catch (_: Exception) { null }
+                }
 
                 SmartTvHome(
-                    apps = apps.filter { it.packageName in visiblePackages },
+                    apps = apps.filter { it.packageName in visiblePackages }
+                        .filter { !showFavoritesOnly || it.packageName in favorites },
                     allApps = apps,
                     visiblePackages = visiblePackages,
+                    favorites = favorites,
+                    showFavoritesOnly = showFavoritesOnly,
+                    tileSize = tileSize,
+                    backgroundStyle = backgroundStyle,
+                    wallpaper = wallpaper,
                     showManageApps = showManageApps,
+                    showSettings = showSettings,
                     onManageApps = { showManageApps = true },
+                    onSettings = { showSettings = true },
                     onDismissManageApps = { showManageApps = false },
+                    onDismissSettings = { showSettings = false },
+                    onToggleFavorite = { packageName ->
+                        favorites = if (packageName in favorites) favorites - packageName else favorites + packageName
+                        prefs.edit().putStringSet("favorite_packages", favorites).apply()
+                    },
                     onToggleApp = { packageName, visible ->
                         val updated = if (visible) visiblePackages + packageName else visiblePackages - packageName
                         visiblePackages = updated
                         prefs.edit().putStringSet("visible_packages", updated).apply()
+                    },
+                    onFavoritesFilter = { showFavoritesOnly = it },
+                    onTileSize = {
+                        tileSize = it
+                        prefs.edit().putString("tile_size", it).apply()
+                    },
+                    onBackgroundStyle = {
+                        backgroundStyle = it
+                        prefs.edit().putString("background_style", it).apply()
+                    },
+                    onChooseWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
+                    onRemoveWallpaper = {
+                        prefs.edit().remove("wallpaper_uri").apply()
+                        recreate()
                     },
                     onChooseDefault = {
                         try {
@@ -102,14 +171,10 @@ class TvHomeActivity : ComponentActivity() {
         return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .mapNotNull { info ->
                 val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
-                TvApp(
-                    label = info.loadLabel(packageManager)?.toString() ?: packageName,
-                    packageName = packageName,
-                    icon = info.loadIcon(packageManager)
-                )
+                TvApp(info.loadLabel(packageManager)?.toString() ?: packageName, packageName, info.loadIcon(packageManager))
             }
             .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase() }
+            .sortedBy { it.label.lowercase(Locale.ROOT) }
     }
 }
 
@@ -118,47 +183,83 @@ private fun SmartTvHome(
     apps: List<TvApp>,
     allApps: List<TvApp>,
     visiblePackages: Set<String>,
+    favorites: Set<String>,
+    showFavoritesOnly: Boolean,
+    tileSize: String,
+    backgroundStyle: String,
+    wallpaper: androidx.compose.ui.graphics.ImageBitmap?,
     showManageApps: Boolean,
+    showSettings: Boolean,
     onManageApps: () -> Unit,
+    onSettings: () -> Unit,
     onDismissManageApps: () -> Unit,
+    onDismissSettings: () -> Unit,
+    onToggleFavorite: (String) -> Unit,
     onToggleApp: (String, Boolean) -> Unit,
+    onFavoritesFilter: (Boolean) -> Unit,
+    onTileSize: (String) -> Unit,
+    onBackgroundStyle: (String) -> Unit,
+    onChooseWallpaper: () -> Unit,
+    onRemoveWallpaper: () -> Unit,
     onChooseDefault: () -> Unit,
     onLaunch: (String) -> Unit
 ) {
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101820)) {
+    val base = when (backgroundStyle) {
+        "Ocean" -> Color(0xFF102A3A)
+        "Graphite" -> Color(0xFF20242B)
+        "Forest" -> Color(0xFF102A25)
+        else -> ink
+    }
+    Box(Modifier.fillMaxSize().background(base)) {
+        if (wallpaper != null) {
+            Image(bitmap = wallpaper, contentDescription = "Selected launcher wallpaper", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color(0x99091420)))
+        }
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("SmartTVPilot", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("Your TV. Your apps. No clutter.", color = Color(0xFFB8C6D1), fontSize = 16.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("SmartTVPilot", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    Text("A simpler home for your TV", color = muted, fontSize = 15.sp)
                 }
-                Button(onClick = onManageApps) { Text("Manage apps") }
-                Spacer(Modifier.width(10.dp))
-                Button(onClick = onChooseDefault) { Text("Set as default HOME") }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date()), color = muted, fontSize = 14.sp)
+                    Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { onFavoritesFilter(false) }, colors = ButtonDefaults.buttonColors(containerColor = if (!showFavoritesOnly) mint else panel, contentColor = Color.White)) { Text("All apps") }
+                OutlinedButton(onClick = { onFavoritesFilter(true) }) { Text("★ Favourites", color = Color.White) }
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(onClick = onManageApps) { Text("Manage apps", color = Color.White) }
+                OutlinedButton(onClick = onSettings) { Text("Personalise", color = Color.White) }
             }
             if (apps.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No apps on your home screen. Choose Manage apps to add some.", color = Color.White, fontSize = 20.sp)
+                    Text(if (showFavoritesOnly) "No favourites yet. Use the ★ button on an app tile." else "No visible apps. Open Manage apps to add some.", color = Color.White, fontSize = 19.sp)
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 150.dp),
+                    columns = GridCells.Adaptive(minSize = when (tileSize) { "Small" -> 124.dp; "Large" -> 205.dp; else -> 160.dp }),
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(bottom = 28.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(bottom = 24.dp, top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(apps, key = { it.packageName }) { app ->
-                        TvAppTile(app = app, onClick = { onLaunch(app.packageName) })
+                        TvAppTile(
+                            app = app,
+                            isFavorite = app.packageName in favorites,
+                            tileSize = tileSize,
+                            onFavorite = { onToggleFavorite(app.packageName) },
+                            onClick = { onLaunch(app.packageName) }
+                        )
                     }
                 }
             }
+            Text("Tip: use your TV remote to move between tiles. Select an app to open it.", color = muted, fontSize = 12.sp)
         }
     }
 
@@ -167,21 +268,18 @@ private fun SmartTvHome(
             onDismissRequest = onDismissManageApps,
             title = { Text("Manage home-screen apps") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Select the apps you want on your SmartTVPilot home screen. This only hides or shows tiles; it never uninstalls apps.")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Show or hide apps here. Hiding a tile never uninstalls the app.")
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
-                        modifier = Modifier.fillMaxWidth().height(320.dp).padding(top = 10.dp),
+                        modifier = Modifier.fillMaxWidth().height(320.dp).padding(top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(allApps, key = { it.packageName }) { app ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = app.packageName in visiblePackages,
-                                    onCheckedChange = { checked -> onToggleApp(app.packageName, checked) }
-                                )
-                                Text(app.label, color = Color.White, fontSize = 13.sp)
+                                Checkbox(checked = app.packageName in visiblePackages, onCheckedChange = { onToggleApp(app.packageName, it) })
+                                Text(app.label, fontSize = 13.sp)
                             }
                         }
                     }
@@ -190,35 +288,71 @@ private fun SmartTvHome(
             confirmButton = { TextButton(onClick = onDismissManageApps) { Text("Done") } }
         )
     }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = onDismissSettings,
+            title = { Text("Personalise SmartTVPilot") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Tile size", fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Small", "Medium", "Large").forEach { option ->
+                            if (tileSize == option) Button(onClick = { onTileSize(option) }) { Text(option) }
+                            else OutlinedButton(onClick = { onTileSize(option) }) { Text(option) }
+                        }
+                    }
+                    Text("Background style", fontWeight = FontWeight.Bold)
+                    listOf("Midnight", "Ocean", "Graphite", "Forest").forEach { option ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = backgroundStyle == option, onCheckedChange = { onBackgroundStyle(option) })
+                            Text(option)
+                        }
+                    }
+                    Text("Wallpaper", fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onChooseWallpaper) { Text("Choose image") }
+                        TextButton(onClick = onRemoveWallpaper) { Text("Remove") }
+                    }
+                    Text("Choose a photo stored on your TV-accessible device. A dark overlay keeps app labels readable.", color = Color.Gray, fontSize = 12.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = onDismissSettings) { Text("Done") } }
+        )
+    }
 }
 
 @Composable
-private fun TvAppTile(app: TvApp, onClick: () -> Unit) {
+private fun TvAppTile(
+    app: TvApp,
+    isFavorite: Boolean,
+    tileSize: String,
+    onFavorite: () -> Unit,
+    onClick: () -> Unit
+) {
     var focused by remember(app.packageName) { mutableStateOf(false) }
-    val iconBitmap = remember(app.packageName) {
-        app.icon.toBitmap(width = 96, height = 96).asImageBitmap()
-    }
-
+    val iconBitmap = remember(app.packageName) { app.icon.toBitmap(width = 96, height = 96).asImageBitmap() }
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable(),
-        shape = RoundedCornerShape(14.dp),
-        color = if (focused) Color(0xFF31536A) else Color(0xFF243442),
+        shape = RoundedCornerShape(if (tileSize == "Small") 12.dp else 18.dp),
+        color = if (focused) Color(0xFF31536A) else panel,
         contentColor = Color.White,
-        border = if (focused) BorderStroke(3.dp, Color(0xFF55C2A3)) else null,
-        tonalElevation = if (focused) 6.dp else 2.dp
+        border = if (focused) BorderStroke(3.dp, mint) else BorderStroke(1.dp, Color(0x334C6578)),
+        tonalElevation = if (focused) 7.dp else 1.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = if (tileSize == "Small") 12.dp else 17.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Image(
-                bitmap = iconBitmap,
-                contentDescription = "${app.label} app icon",
-                modifier = Modifier.size(56.dp)
-            )
-            Text(app.label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onFavorite, contentPadding = PaddingValues(0.dp)) {
+                    Text(if (isFavorite) "★" else "☆", color = if (isFavorite) Color(0xFFFFD166) else muted, fontSize = 20.sp)
+                }
+            }
+            Image(bitmap = iconBitmap, contentDescription = "${app.label} app icon", modifier = Modifier.size(if (tileSize == "Small") 42.dp else 56.dp))
+            Text(app.label, fontSize = if (tileSize == "Small") 14.sp else 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
