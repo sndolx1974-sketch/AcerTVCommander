@@ -45,7 +45,8 @@ android {
     }
 
     defaultConfig {
-        buildConfigField("String", "BUILD_NUMBER", "\"\u0024{System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
+        val buildNumber = System.getenv("GITHUB_RUN_NUMBER") ?: "local"
+        buildConfigField("String", "BUILD_NUMBER", "\"$buildNumber\"")
     }
 
     signingConfigs {
