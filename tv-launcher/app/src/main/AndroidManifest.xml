@@ -8,7 +8,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="SmartTVPilot"
+        android:label="Stimulus"
         android:icon="@drawable/smarttvpilot_launcher_icon"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:banner="@drawable/tv_banner">
