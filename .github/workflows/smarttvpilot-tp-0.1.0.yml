@@ -47,16 +47,22 @@ jobs:
       - name: Assemble both APKs
         run: gradle --no-daemon :app:assembleDebug :tv-launcher:assembleDebug
 
-      - name: Verify both APKs exist
+      - name: Verify and stage both APKs
+        shell: bash
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          test -s tv-launcher/app/build/outputs/apk/debug/app-debug.apk
+          set -euo pipefail
+          PHONE_APK="$(find app/build/outputs/apk -type f -name '*.apk' -size +0c -print -quit)"
+          TV_APK="$(find tv-launcher/app/build/outputs/apk -type f -name '*.apk' -size +0c -print -quit)"
+          test -n "$PHONE_APK"
+          test -n "$TV_APK"
+          mkdir -p release-apks
+          cp "$PHONE_APK" release-apks/SmartTVPilot-Phone-App-debug.apk
+          cp "$TV_APK" release-apks/SmartTVPilot-TV-Launcher-debug.apk
+          ls -lh release-apks/
 
       - name: Upload both prototype APKs
         uses: actions/upload-artifact@v4
         with:
           name: SmartTVPilot-TP-0.1.0-debug-${{ github.run_number }}
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            tv-launcher/app/build/outputs/apk/debug/app-debug.apk
+          path: release-apks/*.apk
           if-no-files-found: error
