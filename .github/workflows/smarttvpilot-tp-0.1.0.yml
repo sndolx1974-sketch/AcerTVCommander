@@ -52,21 +52,19 @@ jobs:
         run: |
           set -euo pipefail
           PHONE_APK="$(find app/build/outputs/apk -type f -name '*.apk' -size +0c -print -quit)"
-          TV_APK="$(find tv-launcher/app/build/outputs/apk -type f -name '*.apk' -size +0c -print -quit)"
           test -n "$PHONE_APK"
-          test -n "$TV_APK"
-          unzip -l "$PHONE_APK" | grep -q 'assets/smarttvpilot-tv-launcher.apk'
+          unzip -p "$PHONE_APK" assets/smarttvpilot-tv-launcher.apk > /tmp/smarttvpilot-tv-launcher.apk
+          test -s /tmp/smarttvpilot-tv-launcher.apk
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump badging "$PHONE_APK" | grep -q "package: name='com.smarttvpilot.app'"
-          "$AAPT" dump badging "$TV_APK" | grep -q "package: name='com.smarttvpilot.tv'"
+          "$AAPT" dump badging /tmp/smarttvpilot-tv-launcher.apk | grep -q "package: name='com.smarttvpilot.tv'"
           mkdir -p release-apks
           cp "$PHONE_APK" release-apks/SmartTVPilot-Phone-App-debug.apk
-          cp "$TV_APK" release-apks/SmartTVPilot-TV-Launcher-debug.apk
           ls -lh release-apks/
 
-      - name: Upload both prototype APKs
+      - name: Upload SmartTVPilot phone app (TV launcher bundled inside)
         uses: actions/upload-artifact@v4
         with:
           name: SmartTVPilot-TP-0.1.0-debug-${{ github.run_number }}
-          path: release-apks/*.apk
+          path: release-apks/SmartTVPilot-Phone-App-debug.apk
           if-no-files-found: error
