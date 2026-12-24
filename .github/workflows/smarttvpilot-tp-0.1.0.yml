@@ -68,3 +68,4 @@ jobs:
           name: SmartTVPilot-TP-0.1.0-debug-${{ github.run_number }}
           path: release-apks/SmartTVPilot-Phone-App-debug.apk
           if-no-files-found: error
+          retention-days: 14
