@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -39,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -72,16 +76,6 @@ private val panel = Color(0xE61A2A3A)
 private val muted = Color(0xFFB8C6D1)
 private val mint = Color(0xFF55C2A3)
 
-private fun categoryForApp(app: TvApp): String {
-    val id = (app.packageName + " " + app.label).lowercase(Locale.ROOT)
-    return when {
-        listOf("game", "arcade", "playgames").any { it in id } -> "Games"
-        listOf("youtube", "netflix", "primevideo", "disney", "hotstar", "plex", "media", "music", "spotify", "jio").any { it in id } -> "Entertainment"
-        listOf("settings", "file", "browser", "manager", "clean", "system", "update").any { it in id } -> "Tools"
-        else -> "Apps"
-    }
-}
-
 class TvHomeActivity : ComponentActivity() {
     private val wallpaperPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -109,11 +103,10 @@ class TvHomeActivity : ComponentActivity() {
                     mutableStateOf(prefs.getStringSet("favorite_packages", emptySet())?.toSet() ?: emptySet())
                 }
                 var showFavoritesOnly by remember { mutableStateOf(false) }
-                var selectedCategory by remember { mutableStateOf("All") }
+                var selectedWallpaper by remember { mutableStateOf(prefs.getString("selected_wallpaper", "alpine_sunset") ?: "alpine_sunset") }
                 var showManageApps by remember { mutableStateOf(false) }
                 var showSettings by remember { mutableStateOf(false) }
                 var tileSize by remember { mutableStateOf(prefs.getString("tile_size", "Medium") ?: "Medium") }
-                var backgroundStyle by remember { mutableStateOf(prefs.getString("background_style", "Midnight") ?: "Midnight") }
                 val wallpaperUri = remember { prefs.getString("wallpaper_uri", null) }
                 // Decode gallery wallpapers off the UI thread and downsample them for low-RAM TVs.
                 val wallpaper by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
@@ -144,15 +137,13 @@ class TvHomeActivity : ComponentActivity() {
 
                 SmartTvHome(
                     apps = apps.filter { it.packageName in visiblePackages }
-                        .filter { !showFavoritesOnly || it.packageName in favorites }
-                        .filter { selectedCategory == "All" || categoryForApp(it) == selectedCategory },
+                        .filter { !showFavoritesOnly || it.packageName in favorites },
                     allApps = apps,
                     visiblePackages = visiblePackages,
                     favorites = favorites,
                     showFavoritesOnly = showFavoritesOnly,
-                    selectedCategory = selectedCategory,
+                    selectedWallpaper = selectedWallpaper,
                     tileSize = tileSize,
-                    backgroundStyle = backgroundStyle,
                     wallpaper = wallpaper,
                     showManageApps = showManageApps,
                     showSettings = showSettings,
@@ -170,14 +161,14 @@ class TvHomeActivity : ComponentActivity() {
                         prefs.edit().putStringSet("visible_packages", updated).apply()
                     },
                     onFavoritesFilter = { showFavoritesOnly = it },
-                    onCategory = { selectedCategory = it; showFavoritesOnly = false },
                     onTileSize = {
                         tileSize = it
                         prefs.edit().putString("tile_size", it).apply()
                     },
-                    onBackgroundStyle = {
-                        backgroundStyle = it
-                        prefs.edit().putString("background_style", it).apply()
+                    onSelectedWallpaper = {
+                        selectedWallpaper = it
+                        prefs.edit().putString("selected_wallpaper", it).apply()
+                        prefs.edit().remove("wallpaper_uri").apply()
                     },
                     onChooseWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
                     onRemoveWallpaper = {
@@ -225,9 +216,8 @@ private fun SmartTvHome(
     visiblePackages: Set<String>,
     favorites: Set<String>,
     showFavoritesOnly: Boolean,
-    selectedCategory: String,
+    selectedWallpaper: String,
     tileSize: String,
-    backgroundStyle: String,
     wallpaper: androidx.compose.ui.graphics.ImageBitmap?,
     showManageApps: Boolean,
     showSettings: Boolean,
@@ -238,25 +228,28 @@ private fun SmartTvHome(
     onToggleFavorite: (String) -> Unit,
     onToggleApp: (String, Boolean) -> Unit,
     onFavoritesFilter: (Boolean) -> Unit,
-    onCategory: (String) -> Unit,
     onTileSize: (String) -> Unit,
-    onBackgroundStyle: (String) -> Unit,
+    onSelectedWallpaper: (String) -> Unit,
     onChooseWallpaper: () -> Unit,
     onRemoveWallpaper: () -> Unit,
     onChooseDefault: () -> Unit,
     onLaunch: (String) -> Unit
 ) {
-    val base = when (backgroundStyle) {
-        "Ocean" -> Color(0xFF102A3A)
-        "Graphite" -> Color(0xFF20242B)
-        "Forest" -> Color(0xFF102A25)
-        else -> ink
+    val scenicWallpaper = when (selectedWallpaper) {
+        "tropical_beach" -> R.drawable.wallpaper_tropical_beach
+        "lavender_sunset" -> R.drawable.wallpaper_lavender_sunset
+        "starry_mountains" -> R.drawable.wallpaper_starry_mountains
+        "autumn_stream" -> R.drawable.wallpaper_autumn_stream
+        "misty_hills" -> R.drawable.wallpaper_misty_hills
+        else -> R.drawable.wallpaper_alpine_sunset
     }
-    Box(Modifier.fillMaxSize().background(base)) {
+    Box(Modifier.fillMaxSize().background(ink)) {
         if (wallpaper != null) {
-            Image(bitmap = wallpaper, contentDescription = "Selected launcher wallpaper", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x99091420)))
+            Image(bitmap = wallpaper, contentDescription = "Custom launcher wallpaper", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Image(painter = painterResource(scenicWallpaper), contentDescription = "${selectedWallpaper} scenic wallpaper", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
+        Box(Modifier.fillMaxSize().background(Color(0x99091420)))
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -277,15 +270,6 @@ private fun SmartTvHome(
                 Spacer(Modifier.weight(1f))
                 OutlinedButton(onClick = onManageApps) { Text("Manage apps", color = Color.White) }
                 OutlinedButton(onClick = onSettings) { Text("Personalise", color = Color.White) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf("All", "Entertainment", "Games", "Tools", "Apps").forEach { category ->
-                    if (selectedCategory == category) {
-                        Button(onClick = { onCategory(category) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text(category) }
-                    } else {
-                        OutlinedButton(onClick = { onCategory(category) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text(category, color = Color.White) }
-                    }
-                }
             }
             if (apps.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -345,7 +329,41 @@ private fun SmartTvHome(
             onDismissRequest = onDismissSettings,
             title = { Text("Personalise Stimulus") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Default TV launcher", fontWeight = FontWeight.Bold)
+                    Text("Make Stimulus the Home screen that opens when you press the Home button. Android will ask you to confirm the default launcher.")
+                    Button(onClick = onChooseDefault, modifier = Modifier.fillMaxWidth()) { Text("Set Stimulus as default") }
+                    Text("You can change this later in Android TV Settings > Apps > Default apps > Home app. Menu names vary by TV.", color = Color.Gray, fontSize = 12.sp)
+                    Text("Choose a scenic background", fontWeight = FontWeight.Bold)
+                    val wallpaperChoices = listOf(
+                        Triple("alpine_sunset", "Alpine sunset", R.drawable.wallpaper_alpine_sunset),
+                        Triple("tropical_beach", "Tropical beach", R.drawable.wallpaper_tropical_beach),
+                        Triple("lavender_sunset", "Lavender sunset", R.drawable.wallpaper_lavender_sunset),
+                        Triple("starry_mountains", "Starry mountains", R.drawable.wallpaper_starry_mountains),
+                        Triple("autumn_stream", "Autumn stream", R.drawable.wallpaper_autumn_stream),
+                        Triple("misty_hills", "Misty green hills", R.drawable.wallpaper_misty_hills)
+                    )
+                    wallpaperChoices.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            pair.forEach { choice ->
+                                Surface(
+                                    onClick = { onSelectedWallpaper(choice.first) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selectedWallpaper == choice.first) Color(0xFF245D70) else Color(0xFF243343),
+                                    border = if (selectedWallpaper == choice.first) BorderStroke(3.dp, mint) else BorderStroke(1.dp, muted)
+                                ) {
+                                    Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Image(painter = painterResource(choice.third), contentDescription = choice.second, modifier = Modifier.fillMaxWidth().height(72.dp), contentScale = ContentScale.Crop)
+                                        Text((if (selectedWallpaper == choice.first) "✓ " else "") + choice.second, color = Color.White, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Text("Tile size", fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Small", "Medium", "Large").forEach { option ->
@@ -353,23 +371,12 @@ private fun SmartTvHome(
                             else OutlinedButton(onClick = { onTileSize(option) }) { Text(option) }
                         }
                     }
-                    Text("Background style", fontWeight = FontWeight.Bold)
-                    listOf("Midnight", "Ocean", "Graphite", "Forest").forEach { option ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = backgroundStyle == option, onCheckedChange = { onBackgroundStyle(option) })
-                            Text(option)
-                        }
-                    }
-                    Text("Default TV launcher", fontWeight = FontWeight.Bold)
-                    Text("Make Stimulus the Home screen that opens when you press the Home button. Android will ask you to confirm the default launcher.")
-                    Button(onClick = onChooseDefault) { Text("Set Stimulus as default") }
-                    Text("You can change this later in Android TV Settings > Apps > Default apps > Home app. Menu names vary by TV.", color = Color.Gray, fontSize = 12.sp)
-                    Text("Wallpaper", fontWeight = FontWeight.Bold)
+                    Text("Optional: use a photo from your device", fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onChooseWallpaper) { Text("Choose image") }
-                        TextButton(onClick = onRemoveWallpaper) { Text("Remove") }
+                        TextButton(onClick = onRemoveWallpaper) { Text("Use scenic background") }
                     }
-                    Text("Choose a photo stored on your TV-accessible device. A dark overlay keeps app labels readable.", color = Color.Gray, fontSize = 12.sp)
+                    Text("Your selected scenic background is saved and restored after restart.", color = Color.Gray, fontSize = 12.sp)
                 }
             },
             confirmButton = { TextButton(onClick = onDismissSettings) { Text("Done") } }
