@@ -69,7 +69,6 @@ class TvHomeActivity : ComponentActivity() {
         return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .mapNotNull { info ->
                 val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
-                if (packageName == this.packageName) return@mapNotNull null
                 TvApp(
                     label = info.loadLabel(packageManager)?.toString() ?: packageName,
                     packageName = packageName,
