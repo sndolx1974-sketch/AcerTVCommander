@@ -1,18 +1,18 @@
-# TVPilot APK archive
+# SmartTVPilot build artifacts
 
-APK binaries are stored as GitHub Actions artifacts, not committed into this source repository.
+APK binaries are published as GitHub Actions artifacts, not committed to the source repository.
 
-## Current build
+## Current build policy
 
-- **TVPilot v0.6.5 — Build #113**: latest successful CI build (compile/package success; runtime navigation remains unverified).
-  https://github.com/sndolx1974-sketch/AcerTVCommander/actions/runs/51033372741
+- Keep the latest successful SmartTVPilot CI artifact for testing.
+- Retain CI artifacts for **14 days** to avoid accumulating obsolete APKs.
+- After a build is verified on real hardware, preserve a known-good release separately when a formal release is published.
+- Do not treat a successful CI build as proof of runtime compatibility.
 
-## Retention guidance
+## Verification before distribution
 
-Retain the latest successful build and, once verified on a real phone and TV, one known-good rollback build. Older and superseded build artifacts should be removed from GitHub Actions when artifact-deletion access is available.
-
-Do not distribute an APK solely because CI passed. Verify installation, Settings/About navigation, package ID, version code, signing certificate, upgrade compatibility, and the core TV connection/diagnostic flows.
+Check installation, app launch, package ID, version, signing certificate, upgrade compatibility, phone-to-TV pairing, and core diagnostics/actions on supported hardware.
 
 ## Repository hygiene
 
-Generated APKs, AABs, Gradle outputs, signing material, and local build files are excluded by the root `.gitignore`. Do not commit APK binaries into this repository.
+Generated APKs, AABs, Gradle outputs, signing material, and local build files are excluded by the root `.gitignore`. Never commit generated APK binaries or signing credentials.
