@@ -13,6 +13,9 @@ val stageTvLauncherDebugApk by tasks.registering(Copy::class) {
     rename { "smarttvpilot-tv-launcher.apk" }
 }
 
+val persistentKeystorePath = System.getenv("TVPILOT_KEYSTORE_PATH")
+val hasPersistentSigning = !persistentKeystorePath.isNullOrBlank()
+
 android {
     sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/smarttvpilot/debugAssets"))
     // Internal Kotlin package is retained temporarily to keep the proven ADB code stable.
@@ -20,12 +23,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // New product identity: intentionally separate from legacy TVPilot installations.
         applicationId = "com.smarttvpilot.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1.0"
+        buildConfigField("String", "BUILD_NUMBER", "\"\${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
     }
 
     buildFeatures {
@@ -33,15 +36,10 @@ android {
         buildConfig = true
     }
 
-    defaultConfig {
-        buildConfigField("String", "BUILD_NUMBER", "\"${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
-    }
-
-    signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("TVPILOT_KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
+    if (hasPersistentSigning) {
+        signingConfigs {
+            create("persistent") {
+                storeFile = file(persistentKeystorePath!!)
                 storePassword = System.getenv("TVPILOT_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("TVPILOT_KEY_ALIAS")
                 keyPassword = System.getenv("TVPILOT_KEY_PASSWORD")
@@ -50,8 +48,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            if (hasPersistentSigning) signingConfig = signingConfigs.getByName("persistent")
+        }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            if (hasPersistentSigning) signingConfig = signingConfigs.getByName("persistent")
             isMinifyEnabled = false
         }
     }
