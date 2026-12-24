@@ -13,8 +13,19 @@ val stageTvLauncherDebugApk by tasks.registering(Copy::class) {
     rename { "smarttvpilot-tv-launcher.apk" }
 }
 
+val stageTvLauncherReleaseApk by tasks.registering(Copy::class) {
+    dependsOn(":tv-launcher:assembleRelease")
+    from(project(":tv-launcher").layout.buildDirectory.dir("outputs/apk/release")) {
+        include("*.apk")
+    }
+    into(layout.buildDirectory.dir("generated/smarttvpilot/releaseAssets"))
+    rename { "smarttvpilot-tv-launcher.apk" }
+}
+
 android {
     sourceSets.getByName("debug").assets.srcDir(layout.buildDirectory.dir("generated/smarttvpilot/debugAssets"))
+    sourceSets.getByName("release").assets.srcDir(layout.buildDirectory.dir("generated/smarttvpilot/releaseAssets"))
+
     // Internal Kotlin package is retained temporarily to keep the proven ADB code stable.
     namespace = "in.acertv.commander"
     compileSdk = 35
@@ -34,7 +45,7 @@ android {
     }
 
     defaultConfig {
-        buildConfigField("String", "BUILD_NUMBER", "\"${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
+        buildConfigField("String", "BUILD_NUMBER", "\"\u0024{System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
     }
 
     signingConfigs {
@@ -78,6 +89,10 @@ android {
 
 tasks.matching { it.name == "preDebugBuild" }.configureEach {
     dependsOn(stageTvLauncherDebugApk)
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(stageTvLauncherReleaseApk)
 }
 
 dependencies {
