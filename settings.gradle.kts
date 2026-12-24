@@ -5,4 +5,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "SmartTVPilot"
 include(":app", ":launcher")
-project(":launcher").projectDir = file("launcher/launcher/app")
+project(":launcher").projectDir = file("launcher/app")
