@@ -262,11 +262,12 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      appContext.assets.open("smarttvpilot-tv-launcher.apk").use { input -> apk.outputStream().use { output -> input.copyTo(output) } }
     }
     require(apk.exists() && apk.length()>0L) { "The TV launcher APK is missing from this phone app build." }
-    val versionCommand="dumpsys package com.smarttvpilot.tv 2>/dev/null | grep -E 'versionCode=|versionName='; pm path com.smarttvpilot.tv 2>/dev/null"
+    // Missing package is normal on first install; diagnostic commands must not fail the ADB check.
+     val versionCommand="(dumpsys package com.smarttvpilot.tv 2>/dev/null | grep -E 'versionCode=|versionName=' || true); (pm path com.smarttvpilot.tv 2>/dev/null || true); true"
     val installedBefore=withContext(Dispatchers.IO) {
      (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { client ->
       val r=client.shell(versionCommand)
-      if(!r.isSuccess) throw IllegalStateException(r.stderrText.ifBlank { "Could not check the installed launcher version." })
+      if(!r.isSuccess) throw IllegalStateException(r.stderrText.ifBlank { "Could not communicate with the TV to check the launcher." })
       val raw=r.stdoutText
       val code=Regex("versionCode=(\\d+)").find(raw)?.groupValues?.get(1)?.toIntOrNull()
       val name=Regex("versionName=([^\\s]+)").find(raw)?.groupValues?.get(1).orEmpty()
