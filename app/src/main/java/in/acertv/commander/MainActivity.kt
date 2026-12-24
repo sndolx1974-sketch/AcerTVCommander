@@ -217,11 +217,17 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   launcherLoading=true; launcherError=""
   scope.launch {
    try {
-    val command="echo TVPILOT_HOME_START; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; echo TVPILOT_HOME_END; echo TVPILOT_LAUNCHERS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; echo TVPILOT_LAUNCHERS_END; echo TVPILOT_SIZE_START; for p in \$(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null | sed 's#/.*##' | sort -u); do echo PKG:\$p; pm path \$p 2>/dev/null | sed 's#^package:##' | while read f; do du -k \"\$f\" 2>/dev/null; done; done; echo TVPILOT_SIZE_END"
+    val command="echo TVPILOT_HOME_START; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; echo TVPILOT_HOME_END; echo TVPILOT_LAUNCHERS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; echo TVPILOT_LAUNCHERS_END; echo TVPILOT_SIZE_START; for p in \$(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null | sed 's#/.*##' | sort -u); do echo PKG:\$p; pm path \$p 2>/dev/null | sed 's#^package:##' | while read f; do du -k \"\$f\" 2>/dev/null; done; done; echo TVPILOT_SIZE_END; echo TVPILOT_SMART_START; dumpsys package com.smarttvpilot.tv 2>/dev/null | grep -E 'versionCode=|versionName='; pm path com.smarttvpilot.tv 2>/dev/null; echo TVPILOT_SMART_END"
     val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
     if(!r.isSuccess) launcherError=r.stderrText.ifBlank { "The TV did not return launcher information." }
     else {
      val raw=r.stdoutText
+     val smart=raw.substringAfter("TVPILOT_SMART_START","").substringBefore("TVPILOT_SMART_END")
+     val smartCode=Regex("versionCode=(\\d+)").find(smart)?.groupValues?.get(1)?.toIntOrNull()
+     val smartName=Regex("versionName=([^\\s]+)").find(smart)?.groupValues?.get(1)
+     val smartInstalled=smart.lineSequence().any { it.trim().startsWith("package:") }
+     launcherInstalledVersion=if(smartInstalled && smartCode==1) (smartName ?: "version code $smartCode") else ""
+     if(!smartInstalled) launcherInstallStatus="Not installed on this TV" else if(smartCode!=1) launcherInstallStatus="Installed version differs • update recommended" else launcherInstallStatus="Installed • $launcherInstalledVersion"
      val home=raw.substringAfter("TVPILOT_HOME_START","").substringBefore("TVPILOT_HOME_END")
      defaultLauncherPackage=Regex("([A-Za-z0-9._]+)/").find(home)?.groupValues?.get(1).orEmpty()
      val launchSection=raw.substringAfter("TVPILOT_LAUNCHERS_START","").substringBefore("TVPILOT_LAUNCHERS_END")
