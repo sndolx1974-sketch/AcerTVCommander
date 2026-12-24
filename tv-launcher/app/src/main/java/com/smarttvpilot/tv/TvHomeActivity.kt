@@ -152,7 +152,11 @@ class TvHomeActivity : ComponentActivity() {
                         try {
                             startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                         } catch (_: Exception) {
-                            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                            try {
+                                startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                            } catch (_: Exception) {
+                                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                            }
                         }
                     },
                     onLaunch = { packageName ->
@@ -221,7 +225,7 @@ private fun SmartTvHome(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("SmartTVPilot", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    Text("Stimulus", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                     Text("A simpler home for your TV", color = muted, fontSize = 15.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -292,7 +296,7 @@ private fun SmartTvHome(
     if (showSettings) {
         AlertDialog(
             onDismissRequest = onDismissSettings,
-            title = { Text("Personalise SmartTVPilot") },
+            title = { Text("Personalise Stimulus") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Tile size", fontWeight = FontWeight.Bold)
@@ -310,7 +314,7 @@ private fun SmartTvHome(
                         }
                     }
                     Text("Default TV launcher", fontWeight = FontWeight.Bold)
-                    Text("Make SmartTVPilot the Home screen that opens when you press the Home button. Android will ask you to confirm the default launcher.")
+                    Text("Make Stimulus the Home screen that opens when you press the Home button. Android will ask you to confirm the default launcher.")
                     Button(onClick = onChooseDefault) { Text("Set SmartTVPilot as default") }
                     Text("You can change this later in Android TV Settings > Apps > Default apps > Home app. Menu names vary by TV.", color = Color.Gray, fontSize = 12.sp)
                     Text("Wallpaper", fontWeight = FontWeight.Bold)
