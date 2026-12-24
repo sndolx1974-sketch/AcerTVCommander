@@ -66,11 +66,15 @@ jobs:
             echo "::error::Decoded keystore is empty."
             exit 1
           fi
-          if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$TVPILOT_KEYSTORE_PASSWORD" -alias "$TVPILOT_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "::error::Keystore could not be opened with the supplied password and alias. Check the three signing secrets; do not post them in chat."
+          if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$TVPILOT_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::The keystore file decoded, but the keystore password was rejected. Check TVPILOT_KEYSTORE_PASSWORD."
             exit 1
           fi
-          echo "Permanent keystore decoded and alias validated."
+          if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$TVPILOT_KEYSTORE_PASSWORD" -alias "$TVPILOT_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::The keystore password is valid, but the configured alias was not found. Check TVPILOT_KEY_ALIAS."
+            exit 1
+          fi
+          echo "Permanent keystore decoded, password accepted, and alias validated."
           echo "TVPILOT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Assemble both APKs with permanent signing
