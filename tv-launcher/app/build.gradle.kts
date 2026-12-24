@@ -6,6 +6,8 @@ plugins {
 
 val persistentKeystorePath = System.getenv("TVPILOT_KEYSTORE_PATH")
 val hasPersistentSigning = !persistentKeystorePath.isNullOrBlank()
+val smartTvPilotBuildNumber = System.getenv("GITHUB_RUN_NUMBER") ?: "local"
+val smartTvPilotVersionCode = smartTvPilotBuildNumber.toIntOrNull() ?: 1
 
 android {
     namespace = "com.smarttvpilot.tv"
@@ -15,7 +17,7 @@ android {
         applicationId = "com.smarttvpilot.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = smartTvPilotVersionCode
         versionName = "0.1.0"
     }
 
