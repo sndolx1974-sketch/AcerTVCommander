@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - project/smarttvpilot-tp-0.1.0
+      - project/smarttvpilot-restart-build58
     paths:
       - 'app/**'
       - 'tv-launcher/**'
