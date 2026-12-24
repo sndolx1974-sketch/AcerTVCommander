@@ -44,10 +44,34 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Assemble both APKs
-        run: gradle --no-daemon :app:assembleDebug :tv-launcher:assembleDebug
+      - name: Prepare permanent signing key
+        shell: bash
+        env:
+          TVPILOT_KEYSTORE_BASE64: ${{ secrets.TVPILOT_KEYSTORE_BASE64 }}
+          TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
+          TVPILOT_KEY_ALIAS: ${{ secrets.TVPILOT_KEY_ALIAS }}
+          TVPILOT_KEY_PASSWORD: ${{ secrets.TVPILOT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$TVPILOT_KEYSTORE_BASE64" || { echo "Missing TVPILOT_KEYSTORE_BASE64 Actions secret"; exit 1; }
+          test -n "$TVPILOT_KEYSTORE_PASSWORD" || { echo "Missing TVPILOT_KEYSTORE_PASSWORD Actions secret"; exit 1; }
+          test -n "$TVPILOT_KEY_ALIAS" || { echo "Missing TVPILOT_KEY_ALIAS Actions secret"; exit 1; }
+          test -n "$TVPILOT_KEY_PASSWORD" || { echo "Missing TVPILOT_KEY_PASSWORD Actions secret"; exit 1; }
+          KEYSTORE_PATH="$RUNNER_TEMP/smarttvpilot-permanent-signing.jks"
+          printf '%s' "$TVPILOT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$TVPILOT_KEYSTORE_PASSWORD" -alias "$TVPILOT_KEY_ALIAS" >/dev/null
+          echo "TVPILOT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
-      - name: Verify and stage both APKs
+      - name: Assemble both APKs with permanent signing
+        run: gradle --no-daemon :app:assembleDebug :tv-launcher:assembleDebug
+        env:
+          TVPILOT_KEYSTORE_PATH: ${{ runner.temp }}/smarttvpilot-permanent-signing.jks
+          TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
+          TVPILOT_KEY_ALIAS: ${{ secrets.TVPILOT_KEY_ALIAS }}
+          TVPILOT_KEY_PASSWORD: ${{ secrets.TVPILOT_KEY_PASSWORD }}
+
+      - name: Verify package IDs and matching signing certificates
         shell: bash
         run: |
           set -euo pipefail
@@ -56,8 +80,15 @@ jobs:
           unzip -p "$PHONE_APK" assets/smarttvpilot-tv-launcher.apk > /tmp/smarttvpilot-tv-launcher.apk
           test -s /tmp/smarttvpilot-tv-launcher.apk
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging "$PHONE_APK" | grep -q "package: name='com.smarttvpilot.app'"
           "$AAPT" dump badging /tmp/smarttvpilot-tv-launcher.apk | grep -q "package: name='com.smarttvpilot.tv'"
+          PHONE_CERT="$("$APKSIGNER" verify --print-certs "$PHONE_APK" | grep 'Signer #1 certificate SHA-256 digest' | head -1)"
+          TV_CERT="$("$APKSIGNER" verify --print-certs /tmp/smarttvpilot-tv-launcher.apk | grep 'Signer #1 certificate SHA-256 digest' | head -1)"
+          test -n "$PHONE_CERT"
+          test -n "$TV_CERT"
+          test "$PHONE_CERT" = "$TV_CERT" || { echo "Phone and TV launcher signing certificates do not match"; exit 1; }
+          echo "Both APKs use the same permanent signing certificate."
           mkdir -p release-apks
           cp "$PHONE_APK" release-apks/SmartTVPilot-Phone-App-debug.apk
           ls -lh release-apks/
