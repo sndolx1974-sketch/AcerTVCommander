@@ -57,5 +57,5 @@ jobs:
           name: SmartTVPilot-TP-0.1.0-debug-${{ github.run_number }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            launcher/launcher/app/build/outputs/apk/debug/app-debug.apk
+            launcher/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
