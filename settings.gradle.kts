@@ -4,5 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral(); maven { url = uri("https://jitpack.io") } }
 }
 rootProject.name = "SmartTVPilot"
-include(":app", ":launcher")
-project(":launcher").projectDir = file("launcher/app")
+include(":app", ":tv-launcher")
