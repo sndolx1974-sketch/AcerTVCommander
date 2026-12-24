@@ -58,9 +58,19 @@ jobs:
           test -n "$TVPILOT_KEY_ALIAS" || { echo "Missing TVPILOT_KEY_ALIAS Actions secret"; exit 1; }
           test -n "$TVPILOT_KEY_PASSWORD" || { echo "Missing TVPILOT_KEY_PASSWORD Actions secret"; exit 1; }
           KEYSTORE_PATH="$RUNNER_TEMP/smarttvpilot-permanent-signing.jks"
-          printf '%s' "$TVPILOT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$TVPILOT_KEYSTORE_PASSWORD" -alias "$TVPILOT_KEY_ALIAS" >/dev/null
+          if ! printf '%s' "$TVPILOT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"; then
+            echo "::error::TVPILOT_KEYSTORE_BASE64 is not valid Base64. Re-copy the complete contents of the supplied .txt file."
+            exit 1
+          fi
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "::error::Decoded keystore is empty."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$TVPILOT_KEYSTORE_PASSWORD" -alias "$TVPILOT_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Keystore could not be opened with the supplied password and alias. Check the three signing secrets; do not post them in chat."
+            exit 1
+          fi
+          echo "Permanent keystore decoded and alias validated."
           echo "TVPILOT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Assemble both APKs with permanent signing
