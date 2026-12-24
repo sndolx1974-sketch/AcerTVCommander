@@ -6,7 +6,9 @@ plugins {
 
 val stageTvLauncherDebugApk by tasks.registering(Copy::class) {
     dependsOn(":tv-launcher:assembleDebug")
-    from(project(":tv-launcher").layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+    from(project(":tv-launcher").layout.buildDirectory.dir("outputs/apk/debug")) {
+        include("*.apk")
+    }
     into(layout.buildDirectory.dir("generated/smarttvpilot/debugAssets"))
     rename { "smarttvpilot-tv-launcher.apk" }
 }
