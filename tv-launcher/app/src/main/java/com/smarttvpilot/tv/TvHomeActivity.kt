@@ -309,6 +309,10 @@ private fun SmartTvHome(
                             Text(option)
                         }
                     }
+                    Text("Default TV launcher", fontWeight = FontWeight.Bold)
+                    Text("Make SmartTVPilot the Home screen that opens when you press the Home button. Android will ask you to confirm the default launcher.")
+                    Button(onClick = onChooseDefault) { Text("Set SmartTVPilot as default") }
+                    Text("You can change this later in Android TV Settings > Apps > Default apps > Home app. Menu names vary by TV.", color = Color.Gray, fontSize = 12.sp)
                     Text("Wallpaper", fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onChooseWallpaper) { Text("Choose image") }
