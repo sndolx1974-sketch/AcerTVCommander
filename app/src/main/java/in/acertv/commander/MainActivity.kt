@@ -38,6 +38,7 @@ private val Teal = Color(0xFF35D8D0)
 private val Bg = Color(0xFF061426)
 private val Panel = Color(0xFF102A43)
 private data class TvApp(val name:String,val pkg:String)
+private data class TvLauncher(val name:String,val pkg:String,val isDefault:Boolean,val apkKb:Long?)
 private fun appDisplayName(pkg:String):String {
  val known=mapOf("com.google.android.youtube.tv" to "YouTube","com.netflix.ninja" to "Netflix","com.amazon.amazonvideo.livingroom" to "Prime Video","com.disney.disneyplus" to "Disney+","in.startv.hotstar" to "JioHotstar","com.spotify.tv.android" to "Spotify","org.xbmc.kodi" to "Kodi","org.videolan.vlc" to "VLC","dev.plume" to "Plume Launcher","com.spocky.projengmenu" to "Projectivy Launcher","com.google.android.apps.tv.launcherx" to "Google TV","com.google.android.tvlauncher" to "Android TV Home","com.android.vending" to "Google Play Store")
  return known[pkg] ?: pkg.substringAfterLast('.').replace('_',' ').replaceFirstChar { if(it.isLowerCase()) it.titlecase() else it.toString() }
@@ -120,6 +121,10 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var storageAvailableKb by remember{mutableStateOf(0L)}
  var storageError by remember{mutableStateOf("")}
  var tvApps by remember{mutableStateOf(listOf<TvApp>())}
+ var launcherLoading by remember{mutableStateOf(false)}
+ var launcherError by remember{mutableStateOf("")}
+ var tvLaunchers by remember{mutableStateOf(listOf<TvLauncher>())}
+ var defaultLauncherPackage by remember{mutableStateOf("")}
  var tvSystemApps by remember{mutableStateOf(listOf<TvApp>())}
   var disabledSystemPackages by remember{mutableStateOf(setOf<String>())}
  var systemAppsError by remember{mutableStateOf("")}
@@ -198,6 +203,38 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    finally{busy=false}
   }
  }
+ fun scanLaunchers() {
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null) { launcherError="Connect your TV in Settings before scanning launchers."; return }
+  if(launcherLoading || busy) return
+  launcherLoading=true; launcherError=""
+  scope.launch {
+   try {
+    val command="echo TVPILOT_HOME_START; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; echo TVPILOT_HOME_END; echo TVPILOT_LAUNCHERS_START; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; echo TVPILOT_LAUNCHERS_END; echo TVPILOT_SIZE_START; for p in $(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER 2>/dev/null | sed 's#/.*##' | sort -u); do echo PKG:$p; pm path $p 2>/dev/null | sed 's#^package:##' | while read f; do du -k \"$f\" 2>/dev/null; done; done; echo TVPILOT_SIZE_END"
+    val r=withContext(Dispatchers.IO) { (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) } }
+    if(!r.isSuccess) launcherError=r.stderrText.ifBlank { "The TV did not return launcher information." }
+    else {
+     val raw=r.stdoutText
+     val home=raw.substringAfter("TVPILOT_HOME_START","").substringBefore("TVPILOT_HOME_END")
+     defaultLauncherPackage=Regex("([A-Za-z0-9._]+)/").find(home)?.groupValues?.get(1).orEmpty()
+     val launchSection=raw.substringAfter("TVPILOT_LAUNCHERS_START","").substringBefore("TVPILOT_LAUNCHERS_END")
+     val sizeSection=raw.substringAfter("TVPILOT_SIZE_START","").substringBefore("TVPILOT_SIZE_END")
+     val sizes=mutableMapOf<String,Long>()
+     var current=""
+     sizeSection.lines().forEach { line ->
+      if(line.startsWith("PKG:")) current=line.removePrefix("PKG:").trim()
+      else if(current.isNotBlank()) line.trim().split(Regex("\\s+")).firstOrNull()?.toLongOrNull()?.let { sizes[current]=(sizes[current]?:0L)+it }
+     }
+     val packages=launchSection.lines().mapNotNull { Regex("^([A-Za-z0-9._]+)/").find(it.trim())?.groupValues?.get(1) }.distinct()
+     tvLaunchers=packages.map { pkg -> TvLauncher(appDisplayName(pkg),pkg,pkg==defaultLauncherPackage,sizes[pkg]) }.sortedWith(compareByDescending<TvLauncher>{it.isDefault}.thenBy{it.name})
+     connected=true; status="Launcher scan complete"
+     if(tvLaunchers.isEmpty()) launcherError="No TV launcher activities were returned. Some TV firmware restricts launcher discovery."
+    }
+   } catch(t:Throwable) { launcherError="Launcher scan failed: ${t.message ?: t.javaClass.simpleName}" }
+   finally { launcherLoading=false }
+  }
+ }
+
  fun loadTvApps() {
   val n=port.toIntOrNull()
   if(host.isBlank() || n==null) { appsError="TV connection details are unavailable. Connect or pair your TV in Settings, then return here."; return }
@@ -731,6 +768,28 @@ suspend fun assessTv() {
        }
       }
      }
+     PanelCard("TV Launcher","Discover the installed home screens and identify the current default") {
+      Row(verticalAlignment=Alignment.CenterVertically) {
+       Column(Modifier.weight(1f)) {
+        Text(if(defaultLauncherPackage.isNotBlank()) tvLaunchers.firstOrNull{it.pkg==defaultLauncherPackage}?.name ?: appDisplayName(defaultLauncherPackage) else "Not scanned yet",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)
+        Text(if(defaultLauncherPackage.isNotBlank()) "Default HOME • $defaultLauncherPackage" else "Connect your TV and scan to identify its launcher.",fontSize=11.sp,color=Color(0xFFB9D4EC))
+       }
+       OutlinedButton(onClick={scanLaunchers()},enabled=connected && !launcherLoading && !busy) { Text(if(launcherLoading) "Scanning…" else "Scan") }
+      }
+      if(launcherLoading) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+      if(launcherError.isNotBlank()) Text(launcherError,fontSize=11.sp,color=Color(0xFFFFC36B))
+      tvLaunchers.forEach { item ->
+       Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+         Text(item.name + if(item.isDefault) " • Default" else "",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(item.isDefault)Teal else Color.White)
+         Text(item.pkg,fontSize=10.sp,color=Color(0xFFB9D4EC))
+        }
+        Text(item.apkKb?.let { if(it>=1024) String.format("%.1f MB",it/1024.0) else "$it KB" } ?: "Size unavailable",fontSize=11.sp,color=Color(0xFFB9D4EC))
+       }
+      }
+      Text("APK size is the installed APK file size, not total app data or RAM use. Launcher detection and default status are read from this TV over ADB.",fontSize=10.sp,color=Color(0xFF9FB7CA))
+      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Compare launcher options")}
+     }
      Text("What would you like to do?",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
       HomeActionCard("TV Health","Memory and device checks","♥",Modifier.weight(1f)){healthScreen=true;appsScreen=false;remoteScreen=false;storageScreen=false;scope.launch{refreshRam(true);assessTv()}}
@@ -849,7 +908,7 @@ suspend fun assessTv() {
  if(helpDialog=="launchers") AlertDialog(onDismissRequest={helpDialog=""},title={Text("Ad-free launcher options")},text={Column(Modifier.heightIn(max=390.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
   val uri=androidx.compose.ui.platform.LocalUriHandler.current
   Text("Launchers replace the home-screen experience; they do not remove advertisements inside streaming apps. Install only from the official project source and test Home-button behaviour before changing defaults.")
-  Text("Plume Launcher • You are using this on your Acer R4G. Treat this as user-reported use, not a guarantee for every firmware.")
+  Text("Plume Launcher • Lightweight, minimalist option. SmartTVPilot will show whether it is installed on this TV only after an ADB scan.")
   TextButton(onClick={uri.openUri("https://github.com/aradhyas8/Plume_Launcher/releases")}){Text("Plume official releases")}
   Text("Projectivy Launcher • Customisable home screen; verify compatibility with your TV firmware.")
   TextButton(onClick={uri.openUri("https://projectivylauncher.com/")}){Text("Projectivy official website")}
