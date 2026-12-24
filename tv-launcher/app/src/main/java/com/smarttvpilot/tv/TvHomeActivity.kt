@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,6 +58,7 @@ import androidx.core.graphics.drawable.toBitmap
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private data class TvApp(
     val label: String,
@@ -109,7 +111,16 @@ class TvHomeActivity : ComponentActivity() {
                     } catch (_: Exception) { null }
                 }
 
+                var clockNow by remember { mutableStateOf(Date()) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        clockNow = Date()
+                        delay(1_000)
+                    }
+                }
+
                 SmartTvHome(
+                    now = clockNow,
                     apps = apps.filter { it.packageName in visiblePackages }
                         .filter { !showFavoritesOnly || it.packageName in favorites },
                     allApps = apps,
@@ -180,6 +191,7 @@ class TvHomeActivity : ComponentActivity() {
 
 @Composable
 private fun SmartTvHome(
+    now: Date,
     apps: List<TvApp>,
     allApps: List<TvApp>,
     visiblePackages: Set<String>,
@@ -225,8 +237,8 @@ private fun SmartTvHome(
                     Text("A simpler home for your TV", color = muted, fontSize = 15.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date()), color = muted, fontSize = 14.sp)
-                    Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now), color = muted, fontSize = 14.sp)
+                    Text(SimpleDateFormat("h:mm a", Locale.getDefault()).format(now), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -334,7 +346,7 @@ private fun TvAppTile(
     val iconBitmap = remember(app.packageName) { app.icon.toBitmap(width = 96, height = 96).asImageBitmap() }
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus },
         shape = RoundedCornerShape(if (tileSize == "Small") 12.dp else 18.dp),
         color = if (focused) Color(0xFF31536A) else panel,
         contentColor = Color.White,
