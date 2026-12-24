@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -112,12 +115,31 @@ class TvHomeActivity : ComponentActivity() {
                 var tileSize by remember { mutableStateOf(prefs.getString("tile_size", "Medium") ?: "Medium") }
                 var backgroundStyle by remember { mutableStateOf(prefs.getString("background_style", "Midnight") ?: "Midnight") }
                 val wallpaperUri = remember { prefs.getString("wallpaper_uri", null) }
-                val wallpaper = remember(wallpaperUri) {
-                    try {
-                        wallpaperUri?.let { uri ->
-                            contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                // Decode gallery wallpapers off the UI thread and downsample them for low-RAM TVs.
+                val wallpaper by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                    initialValue = null,
+                    key1 = wallpaperUri
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            wallpaperUri?.let { savedUri ->
+                                val uri = Uri.parse(savedUri)
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                                val maxDimension = 1920
+                                var sampleSize = 1
+                                while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+                                    sampleSize *= 2
+                                }
+                                val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                                contentResolver.openInputStream(uri)?.use {
+                                    BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
+                                }
+                            }
+                        } catch (_: Exception) {
+                            null
                         }
-                    } catch (_: Exception) { null }
+                    }
                 }
 
                 SmartTvHome(
@@ -340,7 +362,7 @@ private fun SmartTvHome(
                     }
                     Text("Default TV launcher", fontWeight = FontWeight.Bold)
                     Text("Make Stimulus the Home screen that opens when you press the Home button. Android will ask you to confirm the default launcher.")
-                    Button(onClick = onChooseDefault) { Text("Set SmartTVPilot as default") }
+                    Button(onClick = onChooseDefault) { Text("Set Stimulus as default") }
                     Text("You can change this later in Android TV Settings > Apps > Default apps > Home app. Menu names vary by TV.", color = Color.Gray, fontSize = 12.sp)
                     Text("Wallpaper", fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
