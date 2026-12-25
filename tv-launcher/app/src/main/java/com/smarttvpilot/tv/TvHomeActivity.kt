@@ -1,6 +1,11 @@
 package com.smarttvpilot.tv
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
@@ -66,12 +71,55 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 
 private data class TvApp(
     val label: String,
     val packageName: String,
     val icon: Drawable
 )
+
+private data class WeatherSnapshot(val place: String, val temperature: Int, val icon: String)
+
+private fun loadWeather(context: Context): WeatherSnapshot? {
+    if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+    return try {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val location = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .asSequence()
+            .mapNotNull { provider -> try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null } }
+            .maxByOrNull { it.time } ?: return null
+        val place = try {
+            @Suppress("DEPRECATION")
+            Geocoder(context, Locale.getDefault()).getFromLocation(location.latitude, location.longitude, 1)
+                ?.firstOrNull()?.locality
+        } catch (_: Exception) { null } ?: "Local weather"
+        val url = URL("https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,weather_code&timezone=auto")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 5000
+            readTimeout = 5000
+            requestMethod = "GET"
+        }
+        val json = try { JSONObject(connection.inputStream.bufferedReader().use { it.readText() }) } finally { connection.disconnect() }
+        val current = json.getJSONObject("current")
+        val code = current.getInt("weather_code")
+        val icon = when (code) {
+            0 -> "☀️"
+            1, 2 -> "🌤️"
+            3 -> "☁️"
+            45, 48 -> "🌫️"
+            in 51..67 -> "🌧️"
+            in 71..77 -> "❄️"
+            in 80..82 -> "🌦️"
+            in 85..86 -> "🌨️"
+            in 95..99 -> "⛈️"
+            else -> "🌡️"
+        }
+        WeatherSnapshot(place, current.getDouble("temperature_2m").toInt(), icon)
+    } catch (_: Exception) { null }
+}
 
 private val ink = Color(0xFF0B1420)
 private val panel = Color(0xE61A2A3A)
@@ -96,6 +144,9 @@ class TvHomeActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val apps = remember { loadTvApps() }
+                val weather by produceState<WeatherSnapshot?>(initialValue = null) {
+                    value = withContext(Dispatchers.IO) { loadWeather(this@TvHomeActivity) }
+                }
                 val prefs = getSharedPreferences("smarttvpilot_launcher", MODE_PRIVATE)
                 val savedVisible = prefs.getStringSet("visible_packages", null)
                 var visiblePackages by remember {
@@ -147,6 +198,14 @@ class TvHomeActivity : ComponentActivity() {
                     selectedWallpaper = selectedWallpaper,
                     tileSize = tileSize,
                     wallpaper = wallpaper,
+                    weather = weather,
+                    onWeatherClick = {
+                        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 76)
+                        } else {
+                            recreate()
+                        }
+                    },
                     showManageApps = showManageApps,
                     showSettings = showSettings,
                     onManageApps = { showManageApps = true },
@@ -225,6 +284,8 @@ private fun SmartTvHome(
     selectedWallpaper: String,
     tileSize: String,
     wallpaper: androidx.compose.ui.graphics.ImageBitmap?,
+    weather: WeatherSnapshot?,
+    onWeatherClick: () -> Unit,
     showManageApps: Boolean,
     showSettings: Boolean,
     onManageApps: () -> Unit,
@@ -258,8 +319,13 @@ private fun SmartTvHome(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    // Reserved header space for the weather and location panel.
-                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        if (weather != null) "${weather.icon}  ${weather.temperature}°  •  ${weather.place}" else "Tap to enable local weather",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(onClick = onWeatherClick)
+                    )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date()), color = muted, fontSize = 14.sp)
