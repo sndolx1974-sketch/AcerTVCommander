@@ -131,6 +131,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var launcherInstallError by remember{mutableStateOf("")}
  var launcherInstallConfirm by remember{mutableStateOf(false)}
  var tvLaunchers by remember{mutableStateOf(listOf<TvLauncher>())}
+ var launcherListExpanded by remember{mutableStateOf(false)}
+ var commandHistory by remember{mutableStateOf(listOf<String>())}
  var defaultLauncherPackage by remember{mutableStateOf("")}
  var tvSystemApps by remember{mutableStateOf(listOf<TvApp>())}
   var disabledSystemPackages by remember{mutableStateOf(setOf<String>())}
@@ -240,6 +242,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      }
      val packages=launchSection.lines().mapNotNull { Regex("^([A-Za-z0-9._]+)/").find(it.trim())?.groupValues?.get(1) }.distinct()
      tvLaunchers=packages.map { pkg -> TvLauncher(appDisplayName(pkg),pkg,pkg==defaultLauncherPackage,sizes[pkg]) }.sortedWith(compareByDescending<TvLauncher>{it.isDefault}.thenBy{it.name})
+     launcherListExpanded=true
      connected=true; status="Launcher scan complete"
      if(tvLaunchers.isEmpty()) launcherError="No TV launcher activities were returned. Some TV firmware restricts launcher discovery."
     }
@@ -857,13 +860,19 @@ suspend fun assessTv() {
       }
       if(launcherLoading) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
       if(launcherError.isNotBlank()) Text(launcherError,fontSize=11.sp,color=Color(0xFFFFC36B))
-      tvLaunchers.forEach { item ->
+      if(tvLaunchers.isNotEmpty()) {
        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-         Text(item.name + if(item.isDefault) " • Default" else "",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(item.isDefault)Teal else Color.White)
-         Text(item.pkg,fontSize=10.sp,color=Color(0xFFB9D4EC))
+        Text("${tvLaunchers.size} launchers found",fontSize=12.sp,color=Teal,modifier=Modifier.weight(1f))
+        TextButton(onClick={launcherListExpanded=!launcherListExpanded}) { Text(if(launcherListExpanded) "Hide list" else "Show list",color=Teal) }
+       }
+       if(launcherListExpanded) tvLaunchers.forEach { item ->
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+          Text(item.name + if(item.isDefault) " • Default" else "",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(item.isDefault)Teal else Color.White)
+          Text(item.pkg,fontSize=10.sp,color=Color(0xFFB9D4EC))
+         }
+         Text(item.apkKb?.let { if(it>=1024) String.format("%.1f MB",it/1024.0) else "$it KB" } ?: "Size unavailable",fontSize=11.sp,color=Color(0xFFB9D4EC))
         }
-        Text(item.apkKb?.let { if(it>=1024) String.format("%.1f MB",it/1024.0) else "$it KB" } ?: "Size unavailable",fontSize=11.sp,color=Color(0xFFB9D4EC))
        }
       }
       Text("APK size is the installed APK file size, not total app data or RAM use. Launcher detection and default status are read from this TV over ADB.",fontSize=10.sp,color=Color(0xFF9FB7CA))
@@ -887,6 +896,7 @@ suspend fun assessTv() {
       HomeActionCard("Storage","Check free space","▤",Modifier.weight(1f)){storageScreen=true;appsScreen=false;remoteScreen=false;healthScreen=false;scope.launch{refreshStorage()}}
       HomeActionCard("Remote","Open your TV apps","⌁",Modifier.weight(1f)){remoteScreen=true;appsScreen=false;storageScreen=false;healthScreen=false;if(tvApps.isEmpty())loadTvApps()}
      }
+     HomeActionCard("ADB Command Centre","Run custom commands directly on your TV","⌘",Modifier.fillMaxWidth()){helpDialog="adb"}
      Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0C2238))){
       Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
        Text("Safe maintenance",fontSize=15.sp,fontWeight=FontWeight.Bold,color=Teal)
@@ -1052,9 +1062,13 @@ suspend fun assessTv() {
   presets.forEach{item->Column(Modifier.fillMaxWidth().background(Color(0xFF0A2038),RoundedCornerShape(10.dp)).clickable{
    when(item.first){"Force-stop selected app"->{helpDialog="force"};"Restart TV"->{helpDialog="";restartConfirm=true};else->{helpDialog="";run(item.third)}
   }}.padding(10.dp)){Text(item.first,fontWeight=FontWeight.Bold,fontSize=13.sp);Text(item.second,fontSize=11.sp,color=Color(0xFFBBD2E5));if(item.third.isNotBlank())Text(item.third,fontSize=9.sp,color=Teal,maxLines=2,overflow=TextOverflow.Ellipsis)}}
-  OutlinedTextField(shellCommand,{shellCommand=it},label={Text("Custom command")},singleLine=true,modifier=Modifier.fillMaxWidth())
-  Text("Custom commands are not vetted and may change settings or data.",fontSize=11.sp,color=Color(0xFFFFC36B))
- }},confirmButton={TextButton(onClick={if(shellCommand.isNotBlank()){customCommand=shellCommand.trim();customConfirm=true;helpDialog=""}}){Text("Review command")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
+  OutlinedTextField(shellCommand,{shellCommand=it},label={Text("Custom ADB shell command")},singleLine=false,minLines=2,maxLines=4,modifier=Modifier.fillMaxWidth())
+  Text("Commands run on the TV through this existing ADB connection. Review the exact command before execution; custom commands can change settings or data.",fontSize=11.sp,color=Color(0xFFFFC36B))
+  if(commandHistory.isNotEmpty()) {
+   Text("Recent commands",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Teal)
+   commandHistory.take(5).forEach { previous -> TextButton(onClick={shellCommand=previous},modifier=Modifier.fillMaxWidth()) { Text(previous,maxLines=1,overflow=TextOverflow.Ellipsis) } }
+  }
+ }},confirmButton={TextButton(onClick={if(shellCommand.isNotBlank()){val command=shellCommand.trim();commandHistory=(listOf(command)+commandHistory.filterNot{it==command}).take(10);customCommand=command;customConfirm=true;helpDialog=""}}){Text("Review command")}},dismissButton={TextButton(onClick={helpDialog=""}){Text("Close")}})
 
 }
 
