@@ -7,6 +7,8 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.app.role.RoleManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -176,14 +178,18 @@ class TvHomeActivity : ComponentActivity() {
                         recreate()
                     },
                     onChooseDefault = {
-                        try {
-                            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                        } catch (_: Exception) {
-                            try {
-                                startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-                            } catch (_: Exception) {
-                                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                        // Use Android's explicit HOME-role confirmation where supported.
+                        // Never assign the role silently or disable another launcher.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val roleManager = getSystemService(RoleManager::class.java)
+                            if (roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true &&
+                                !roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+                                startActivity(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                            } else {
+                                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                             }
+                        } else {
+                            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                         }
                     },
                     onLaunch = { packageName ->
@@ -236,10 +242,6 @@ private fun SmartTvHome(
     onLaunch: (String) -> Unit
 ) {
     val scenicWallpaper = when (selectedWallpaper) {
-        "tropical_beach" -> R.drawable.wallpaper_tropical_beach
-        "lavender_sunset" -> R.drawable.wallpaper_lavender_sunset
-        "starry_mountains" -> R.drawable.wallpaper_starry_mountains
-        "autumn_stream" -> R.drawable.wallpaper_autumn_stream
         "misty_hills" -> R.drawable.wallpaper_misty_hills
         else -> R.drawable.wallpaper_alpine_sunset
     }
@@ -256,8 +258,8 @@ private fun SmartTvHome(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Stimulus", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                    Text("A simpler home for your TV", color = muted, fontSize = 15.sp)
+                    // Reserved header space for the weather and location panel.
+                    Spacer(Modifier.height(1.dp))
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date()), color = muted, fontSize = 14.sp)
@@ -340,10 +342,6 @@ private fun SmartTvHome(
                     Text("Choose a scenic background", fontWeight = FontWeight.Bold)
                     val wallpaperChoices = listOf(
                         Triple("alpine_sunset", "Alpine sunset", R.drawable.wallpaper_alpine_sunset),
-                        Triple("tropical_beach", "Tropical beach", R.drawable.wallpaper_tropical_beach),
-                        Triple("lavender_sunset", "Lavender sunset", R.drawable.wallpaper_lavender_sunset),
-                        Triple("starry_mountains", "Starry mountains", R.drawable.wallpaper_starry_mountains),
-                        Triple("autumn_stream", "Autumn stream", R.drawable.wallpaper_autumn_stream),
                         Triple("misty_hills", "Misty green hills", R.drawable.wallpaper_misty_hills)
                     )
                     wallpaperChoices.chunked(2).forEach { pair ->
