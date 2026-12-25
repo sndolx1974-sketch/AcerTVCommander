@@ -226,8 +226,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      val smartCode=Regex("versionCode=(\\d+)").find(smart)?.groupValues?.get(1)?.toIntOrNull()
      val smartName=Regex("versionName=([^\\s]+)").find(smart)?.groupValues?.get(1)
      val smartInstalled=smart.lineSequence().any { it.trim().startsWith("package:") }
-     launcherInstalledVersion=if(smartInstalled && smartCode==1) (smartName ?: "version code $smartCode") else ""
-     if(!smartInstalled) launcherInstallStatus="Not installed on this TV" else if(smartCode!=1) launcherInstallStatus="Installed version differs • update recommended" else launcherInstallStatus="Installed • $launcherInstalledVersion"
+     launcherInstalledVersion=if(smartInstalled && smartCode != null) (smartName ?: "version code $smartCode") else ""
+     if(!smartInstalled) launcherInstallStatus="Not installed on this TV" else launcherInstallStatus="Installed • ${launcherInstalledVersion.ifBlank { "version code unknown" }}"
      val home=raw.substringAfter("TVPILOT_HOME_START","").substringBefore("TVPILOT_HOME_END")
      defaultLauncherPackage=Regex("([A-Za-z0-9._]+)/").find(home)?.groupValues?.get(1).orEmpty()
      val launchSection=raw.substringAfter("TVPILOT_LAUNCHERS_START","").substringBefore("TVPILOT_LAUNCHERS_END")
@@ -262,6 +262,11 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
      appContext.assets.open("smarttvpilot-tv-launcher.apk").use { input -> apk.outputStream().use { output -> input.copyTo(output) } }
     }
     require(apk.exists() && apk.length()>0L) { "The TV launcher APK is missing from this phone app build." }
+    // Read the expected version from the exact APK being installed; do not duplicate
+    // the TV module's versionCode here, where it can silently drift out of sync.
+    val expectedVersionCode = appContext.packageManager
+     .getPackageArchiveInfo(apk.absolutePath, 0)?.longVersionCode?.toInt()
+     ?: throw IllegalStateException("Could not read package/version metadata from the bundled TV launcher APK.")
     // Missing package is normal on first install; diagnostic commands must not fail the ADB check.
      val versionCommand="(dumpsys package com.smarttvpilot.tv 2>/dev/null | grep -E 'versionCode=|versionName=' || true); (pm path com.smarttvpilot.tv 2>/dev/null || true); true"
     val installedBefore=withContext(Dispatchers.IO) {
@@ -296,8 +301,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     val installedCode=Regex("versionCode=(\\d+)").find(verified.stdoutText)?.groupValues?.get(1)?.toIntOrNull()
     val installedName=Regex("versionName=([^\\s]+)").find(verified.stdoutText)?.groupValues?.get(1)?.trim()
     val hasPath=verified.stdoutText.lineSequence().any { it.trim().startsWith("package:") }
-    if(!verified.isSuccess || !hasPath || installedCode != 1) throw IllegalStateException("Installer returned $result, but the TV did not report the expected installed package/version. Re-scan and retry.")
-    launcherInstalledVersion=installedName ?: "0.1.0 (code $installedCode)"
+    if(!verified.isSuccess || !hasPath || installedCode != expectedVersionCode) throw IllegalStateException("Installer returned $result, but the TV reported version code ${installedCode ?: "unknown"}; the bundled launcher APK expects version code $expectedVersionCode. Re-scan and retry.")
+    launcherInstalledVersion=installedName ?: "version code $installedCode"
     launcherInstallProgress=100f
     launcherInstallStatus="Installed and verified • SmartTVPilot ${launcherInstalledVersion}"
     connected=true
