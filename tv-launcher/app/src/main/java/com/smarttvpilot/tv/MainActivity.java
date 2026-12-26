@@ -18,6 +18,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.TextClock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -88,7 +89,10 @@ public final class MainActivity extends Activity {
     private void render() {
         ScrollView page = new ScrollView(this);
         page.setFillViewport(true);
-        page.setBackgroundColor(BG);
+        GradientDrawable scenicBackdrop = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(13, 38, 57), Color.rgb(9, 22, 40), BG});
+        page.setBackground(scenicBackdrop);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(42), dp(26), dp(42), dp(38));
@@ -97,32 +101,53 @@ public final class MainActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = text("STIMULUS", 23, Color.WHITE, true);
+        LinearLayout clockBlock = new LinearLayout(this);
+        clockBlock.setOrientation(LinearLayout.VERTICAL);
+        TextClock clock = new TextClock(this);
+        clock.setFormat12Hour("h:mm");
+        clock.setFormat24Hour("HH:mm");
+        clock.setTextSize(34);
+        clock.setTextColor(Color.WHITE);
+        clock.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        TextClock date = new TextClock(this);
+        date.setFormat12Hour("EEEE, d MMMM");
+        date.setFormat24Hour("EEEE, d MMMM");
+        date.setTextSize(12);
+        date.setTextColor(Color.rgb(185, 204, 218));
+        clockBlock.addView(clock);
+        clockBlock.addView(date);
+        header.addView(clockBlock, new LinearLayout.LayoutParams(0, dp(64), 1));
+        LinearLayout brandBlock = new LinearLayout(this);
+        brandBlock.setOrientation(LinearLayout.VERTICAL);
+        brandBlock.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        TextView brand = text("STIMULUS", 21, Color.WHITE, true);
         brand.setLetterSpacing(0.16f);
-        header.addView(brand, new LinearLayout.LayoutParams(0, dp(44), 1));
-        TextView status = text("YOUR TV • YOUR SPACE", 11, ACCENT, true);
-        header.addView(status);
+        TextView status = text("YOUR TV • YOUR SPACE", 10, ACCENT, true);
+        brandBlock.addView(brand);
+        brandBlock.addView(status);
+        header.addView(brandBlock);
         content.addView(header);
 
-        TextView welcome = text("Everything you watch,\nall in one place.", 32, Color.WHITE, true);
-        welcome.setPadding(0, dp(24), 0, dp(5));
+        TextView welcome = text("Your entertainment,\nyour way.", 29, Color.WHITE, true);
+        welcome.setPadding(0, dp(22), 0, dp(5));
         content.addView(welcome);
-        TextView subtitle = text("Choose an app or pick up where you left off inside it.", 14,
-                Color.rgb(169, 184, 205), false);
+        TextView subtitle = text("Your favourite apps and recent activity, together.", 13,
+                Color.rgb(185, 204, 218), false);
         content.addView(subtitle);
+
+        List<AppEntry> favourites = new ArrayList<>();
+        for (String pkg : preferences.getString("favourites", "").split("\\|")) {
+            AppEntry a = find(pkg); if (a != null) favourites.add(a);
+        }
+        if (!favourites.isEmpty()) section("FAVOURITES  •  HOLD AN APP TO PIN OR UNPIN", favourites);
 
         List<AppEntry> recents = entriesFor(recent, 8);
         List<AppEntry> streaming = new ArrayList<>();
         for (AppEntry a : apps) if (isStreaming(a.packageName)) streaming.add(a);
         if (!recents.isEmpty()) section("RECENTLY OPENED", recents);
         if (!streaming.isEmpty()) section("CONTINUE WATCHING", recents.isEmpty() ? streaming : mergeUnique(recents, streaming));
-        List<AppEntry> favourites = new ArrayList<>();
-        for (String pkg : preferences.getString("favourites", "").split("\\|")) {
-            AppEntry a = find(pkg); if (a != null) favourites.add(a);
-        }
-        if (!favourites.isEmpty()) section("YOUR DOCK", favourites);
         section("ALL APPS", apps);
-        TextView footer = text("STIMULUS 0.2.0   •   Use the TV remote to navigate", 11,
+        TextView footer = text("STIMULUS 0.2.0   •   OK: open   •   Long-press: pin or unpin", 11,
                 Color.rgb(112, 130, 154), false);
         footer.setPadding(0, dp(26), 0, 0);
         content.addView(footer);
