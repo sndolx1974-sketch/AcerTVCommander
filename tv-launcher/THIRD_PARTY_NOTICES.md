@@ -1,16 +1,21 @@
 # Third-party notices
 
-Stimulus 0.2.0 incorporates the CleanYourTV launcher source and resources from
-[Gathin23/cleanyourtv](https://github.com/Gathin23/cleanyourtv), pinned at commit
-[3fec8ad83ab18090aa54b6e74e224f738ab8a088](https://github.com/Gathin23/cleanyourtv/commit/3fec8ad83ab18090aa54b6e74e224f738ab8a088).
+Stimulus is an original launcher implementation. Its home-screen code in this
+branch is written independently and does not compile, package, or depend on
+the CleanYourTV source tree.
 
-The complete upstream MIT licence is available in `cleanyourtv/LICENSE`.
-The Outfit typeface's SIL Open Font License 1.1 notice is in
-`cleanyourtv/launcher/FONT-LICENSE-OFL.txt`, and the Fluent Emoji artwork's
-licence notice is in `cleanyourtv/launcher/ICONS-LICENSE-FLUENT-EMOJI.txt`.
-The upstream source and its notices are retained unchanged in the pinned submodule.
+The project acknowledges the feature inspiration and upstream work of
+[CleanYourTV by Gathin23](https://github.com/Gathin23/cleanyourtv) and
+[Plume Launcher](https://github.com/Plume-Labs/Plume). Their names and links
+are attribution, not a claim that Stimulus is either project or an official
+fork.
 
-Stimulus integration keeps the installed package ID `com.smarttvpilot.tv`,
-sets version 0.2.0, and omits the upstream HOME intent, accessibility key
-services, boot helpers, privileged settings provider and package-management
-helpers. Stimulus is listed as a Leanback app only.
+No CleanYourTV source files, Outfit font files, or Fluent Emoji assets are
+included in the standalone implementation at this stage. Therefore their
+upstream MIT, SIL Open Font License 1.1, and icon notices are not redistributed
+as bundled assets in this build. If any upstream code, font, or icon is adopted
+in a later release, its complete applicable licence and attribution notice
+must be included before distribution.
+
+Stimulus retains the SmartTVPilot TV application ID
+`com.smarttvpilot.tv`, versionCode 4, and versionName 0.2.0.
