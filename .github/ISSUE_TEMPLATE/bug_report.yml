@@ -1,0 +1,64 @@
+name: Bug report
+description: Report a reproducible SmartTVPilot problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Remove private information from logs. Never include ADB pairing codes, passwords, serial numbers or account details."
+  - type: input
+    id: app-version
+    attributes:
+      label: SmartTVPilot version/build
+      placeholder: "For example, 0.1.0 build 84"
+    validations:
+      required: true
+  - type: input
+    id: tv-model
+    attributes:
+      label: TV manufacturer and exact model
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Android/Google TV version and firmware
+    validations:
+      required: false
+  - type: dropdown
+    id: test-type
+    attributes:
+      label: Where was it tested?
+      options:
+        - Physical TV
+        - Emulator
+        - Both
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the screen/action and exact steps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots
+      description: Remove IP addresses, pairing codes, serial numbers and personal information.
+    validations:
+      required: false
