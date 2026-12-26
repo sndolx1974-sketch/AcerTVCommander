@@ -20,6 +20,32 @@ SmartTVPilot is being developed as a community-driven project. Ideas, device rep
 
 These are product areas, not a claim that every capability is complete on every device. Features must be labelled as available, device-dependent, planned or unavailable until their code paths and device behaviour are verified.
 
+## Stimulus TV launcher
+
+SmartTVPilot bundles **Stimulus 0.2.0**, an independently implemented Android
+TV launcher inspired by useful ideas from CleanYourTV and Plume. Stimulus has
+its own application code, visual identity, and launcher registration; it does
+not require Plume or the CleanYourTV source tree to run.
+
+The current standalone foundation includes TV-remote navigation, installed-app
+discovery, app launching, a recently opened row, a favourites dock (long-press
+an app tile to add or remove it), and a streaming-app shortcut row. The
+Continue Watching row launches supported streaming apps so their own playback
+history can resume inside those apps. Android TV does not provide a universal
+public API for one launcher to read every other app's playback position or
+catalogue, so Stimulus does not claim cross-app content-level resume.
+
+Stimulus registers as a selectable Android HOME activity. The TV owner chooses
+whether to make it the default launcher through Android's own launcher
+selection flow. This branch keeps the TV package ID `com.smarttvpilot.tv`,
+versionCode 4, and versionName 0.2.0. The SmartTVPilot phone app continues to
+bundle the launcher APK.
+
+Feature inspiration is credited in
+[`tv-launcher/THIRD_PARTY_NOTICES.md`](tv-launcher/THIRD_PARTY_NOTICES.md).
+The standalone implementation does not currently bundle upstream CleanYourTV
+source, Outfit font files, or Fluent Emoji artwork.
+
 ## Community-led development
 
 There are many Android TV and Google TV brands, firmware versions and hardware configurations. Community testing can help build a reliable compatibility picture instead of assuming that one TV behaves like every other TV.
