@@ -7,6 +7,18 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -35,6 +47,9 @@ public final class MainActivity extends Activity {
     private final List<String> recent = new ArrayList<>();
     private LinearLayout content;
     private SharedPreferences preferences;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private TextView weatherText;
+    private ScrollView pageView;
 
     private static final class AppEntry {
         final String label, packageName, activityName, launchCategory;
