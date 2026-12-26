@@ -279,7 +279,9 @@ public final class MainActivity extends Activity {
         if (!file.exists()) return;
         io.execute(() -> {
             try (FileInputStream in = new FileInputStream(file)) {
-                Bitmap bitmap = BitmapFactory.decodeStream(in);
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = 2;
+                Bitmap bitmap = BitmapFactory.decodeStream(in, null, options);
                 if (bitmap != null) runOnUiThread(() -> applyWallpaper(bitmap));
             } catch (Exception ignored) { }
         });
@@ -365,7 +367,7 @@ public final class MainActivity extends Activity {
     private List<AppEntry> getFavourites() {
         List<String> saved = new ArrayList<>();
         String raw = preferences.getString("favourites", "");
-        if (!raw.isEmpty()) Collections.addAll(saved, raw.split("\\\\|"));
+        if (!raw.isEmpty()) Collections.addAll(saved, raw.split("\\|"));
         List<AppEntry> result = entriesFor(saved, 4);
         if (result.isEmpty() && !apps.isEmpty()) {
             String[] preferred = {"youtube", "netflix", "primevideo", "amazonvideo", "disney", "hotstar", "zee5", "sonyliv"};
@@ -394,7 +396,7 @@ public final class MainActivity extends Activity {
                 .setTitle("Stimulus Settings")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) refreshWallpaperAndWeather();
-                    else if (which == 1) refreshWeather();
+                    else if (which == 1) io.execute(this::refreshWeather);
                     else if (which == 2) startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
                     else startActivity(new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS));
                 })
