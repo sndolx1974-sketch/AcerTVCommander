@@ -6,6 +6,7 @@ on:
       - project/smarttvpilot-tp-0.1.0
       - project/smarttvpilot-restart-build58
       - feature/stimulus-0.2.0-cleanyourtv
+      - feature/stimulus-0.2.0-independent
     paths:
       - 'app/**'
       - 'tv-launcher/**'
@@ -26,8 +27,7 @@ jobs:
     steps:
       - name: Checkout project branch
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+        # Stimulus is built from its own source; no upstream submodule checkout is required.
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -71,16 +71,6 @@ jobs:
             echo "TVPILOT_KEY_ALIAS=$TVPILOT_KEY_ALIAS"
             echo "TVPILOT_KEY_PASSWORD=$TVPILOT_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
-
-      - name: Prepare two optimized bundled scenic wallpapers
-        shell: bash
-        run: |
-          set -euo pipefail
-          RES="tv-launcher/app/src/main/res/drawable-nodpi"
-          mkdir -p "$RES"
-          curl -fL --retry 3 "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?fit=crop&w=1280&h=720&q=68&fm=jpg" -o "$RES/wallpaper_alpine_sunset.jpg"
-          curl -fL --retry 3 "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?fit=crop&w=1280&h=720&q=68&fm=jpg" -o "$RES/wallpaper_misty_hills.jpg"
-          test "$(find "$RES" -maxdepth 1 -name 'wallpaper_*.jpg' | wc -l)" -eq 2
 
       - name: Assemble signed release APKs
         run: gradle --no-daemon :tv-launcher:testReleaseUnitTest :tv-launcher:assembleRelease :app:assembleRelease
