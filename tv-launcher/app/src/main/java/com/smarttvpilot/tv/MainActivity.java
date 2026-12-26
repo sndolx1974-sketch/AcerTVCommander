@@ -1,0 +1,235 @@
+package com.smarttvpilot.tv;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public final class MainActivity extends Activity {
+    private static final int BG = Color.rgb(8, 15, 29);
+    private static final int PANEL = Color.rgb(20, 32, 52);
+    private static final int ACCENT = Color.rgb(89, 218, 207);
+    private static final String PREFS = "stimulus_home";
+    private final List<AppEntry> apps = new ArrayList<>();
+    private final List<String> recent = new ArrayList<>();
+    private LinearLayout content;
+    private SharedPreferences preferences;
+
+    private static final class AppEntry {
+        final String label, packageName;
+        final android.graphics.drawable.Drawable icon;
+        AppEntry(String label, String packageName, android.graphics.drawable.Drawable icon) {
+            this.label = label; this.packageName = packageName; this.icon = icon;
+        }
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String saved = preferences.getString("recent", "");
+        if (!saved.isEmpty()) Collections.addAll(recent, saved.split("\\|"));
+        loadApps();
+        render();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (preferences != null) { loadApps(); render(); }
+    }
+
+    private void loadApps() {
+        apps.clear();
+        PackageManager pm = getPackageManager();
+        Set<String> seen = new HashSet<>();
+        Intent leanback = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        addResolved(pm, leanback, seen);
+        Intent mobile = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        addResolved(pm, mobile, seen);
+        apps.sort(Comparator.comparing(a -> a.label.toLowerCase()));
+    }
+
+    private void addResolved(PackageManager pm, Intent query, Set<String> seen) {
+        for (ResolveInfo ri : pm.queryIntentActivities(query, 0)) {
+            String pkg = ri.activityInfo.packageName;
+            if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
+            CharSequence label = ri.loadLabel(pm);
+            apps.add(new AppEntry(label == null ? pkg : label.toString(), pkg, ri.loadIcon(pm)));
+        }
+    }
+
+    private void render() {
+        ScrollView page = new ScrollView(this);
+        page.setFillViewport(true);
+        page.setBackgroundColor(BG);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(42), dp(26), dp(42), dp(38));
+        page.addView(content);
+        setContentView(page);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = text("STIMULUS", 23, Color.WHITE, true);
+        brand.setLetterSpacing(0.16f);
+        header.addView(brand, new LinearLayout.LayoutParams(0, dp(44), 1));
+        TextView status = text("YOUR TV • YOUR SPACE", 11, ACCENT, true);
+        header.addView(status);
+        content.addView(header);
+
+        TextView welcome = text("Everything you watch,\nall in one place.", 32, Color.WHITE, true);
+        welcome.setPadding(0, dp(24), 0, dp(5));
+        content.addView(welcome);
+        TextView subtitle = text("Choose an app or pick up where you left off inside it.", 14,
+                Color.rgb(169, 184, 205), false);
+        content.addView(subtitle);
+
+        List<AppEntry> recents = entriesFor(recent, 8);
+        List<AppEntry> streaming = new ArrayList<>();
+        for (AppEntry a : apps) if (isStreaming(a.packageName)) streaming.add(a);
+        if (!recents.isEmpty()) section("RECENTLY OPENED", recents);
+        if (!streaming.isEmpty()) section("CONTINUE WATCHING", recents.isEmpty() ? streaming : mergeUnique(recents, streaming));
+        List<AppEntry> favourites = new ArrayList<>();
+        for (String pkg : preferences.getString("favourites", "").split("\\|")) {
+            AppEntry a = find(pkg); if (a != null) favourites.add(a);
+        }
+        if (!favourites.isEmpty()) section("YOUR DOCK", favourites);
+        section("ALL APPS", apps);
+        TextView footer = text("STIMULUS 0.2.0   •   Use the TV remote to navigate", 11,
+                Color.rgb(112, 130, 154), false);
+        footer.setPadding(0, dp(26), 0, 0);
+        content.addView(footer);
+    }
+
+    private List<AppEntry> mergeUnique(List<AppEntry> a, List<AppEntry> b) {
+        List<AppEntry> out = new ArrayList<>(a);
+        for (AppEntry e : b) if (!contains(out, e.packageName)) out.add(e);
+        return out;
+    }
+    private boolean contains(List<AppEntry> list, String pkg) {
+        for (AppEntry e : list) if (e.packageName.equals(pkg)) return true;
+        return false;
+    }
+    private List<AppEntry> entriesFor(List<String> packages, int limit) {
+        List<AppEntry> out = new ArrayList<>();
+        for (String pkg : packages) { AppEntry e = find(pkg); if (e != null) out.add(e); if (out.size() == limit) break; }
+        return out;
+    }
+    private AppEntry find(String pkg) {
+        for (AppEntry a : apps) if (a.packageName.equals(pkg)) return a;
+        return null;
+    }
+    private boolean isStreaming(String p) {
+        String s = p.toLowerCase();
+        return s.contains("youtube") || s.contains("netflix") || s.contains("primevideo")
+                || s.contains("amazonvideo") || s.contains("disney") || s.contains("hotstar")
+                || s.contains("zee5") || s.contains("sonyliv") || s.contains("jiotv")
+                || s.contains("spotify") || s.contains("plex") || s.contains("kodi");
+    }
+
+    private void section(String title, List<AppEntry> entries) {
+        if (entries.isEmpty()) return;
+        TextView heading = text(title, 13, ACCENT, true);
+        heading.setLetterSpacing(0.12f);
+        heading.setPadding(0, dp(24), 0, dp(11));
+        content.addView(heading);
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (AppEntry entry : entries) row.addView(appTile(entry, true));
+        horizontal.addView(row);
+        content.addView(horizontal);
+    }
+
+    private View appTile(AppEntry app, boolean compact) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setFocusable(true);
+        tile.setFocusableInTouchMode(true);
+        tile.setPadding(dp(9), dp(12), dp(9), dp(10));
+        tile.setBackground(card(PANEL));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(compact ? dp(132) : dp(142),
+                compact ? dp(118) : dp(128));
+        lp.setMargins(0, 0, dp(12), 0);
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(app.icon);
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView label = text(app.label, 12, Color.WHITE, true);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(2);
+        label.setPadding(0, dp(7), 0, 0);
+        tile.addView(label);
+        tile.setOnFocusChangeListener((v, focused) -> {
+            v.animate().scaleX(focused ? 1.07f : 1f).scaleY(focused ? 1.07f : 1f).setDuration(120).start();
+            v.setBackground(card(focused ? Color.rgb(38, 65, 83) : PANEL));
+        });
+        tile.setOnClickListener(v -> launch(app));
+        tile.setOnLongClickListener(v -> { toggleFavourite(app); return true; });
+        return tile;
+    }
+
+    private void launch(AppEntry app) {
+        Intent intent = getPackageManager().getLaunchIntentForPackage(app.packageName);
+        if (intent == null) return;
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+            recent.remove(app.packageName);
+            recent.add(0, app.packageName);
+            while (recent.size() > 12) recent.remove(recent.size() - 1);
+            preferences.edit().putString("recent", join(recent)).apply();
+        } catch (Exception ignored) { }
+    }
+
+    private void toggleFavourite(AppEntry app) {
+        List<String> fav = new ArrayList<>();
+        String saved = preferences.getString("favourites", "");
+        if (!saved.isEmpty()) Collections.addAll(fav, saved.split("\\|"));
+        if (fav.contains(app.packageName)) fav.remove(app.packageName);
+        else if (fav.size() < 8) fav.add(app.packageName);
+        preferences.edit().putString("favourites", join(fav)).apply();
+        render();
+    }
+    private String join(List<String> values) {
+        StringBuilder out = new StringBuilder();
+        for (String value : values) { if (out.length() > 0) out.append('|'); out.append(value); }
+        return out.toString();
+    }
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(value); v.setTextSize(size); v.setTextColor(color);
+        if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return v;
+    }
+    private GradientDrawable card(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color); d.setCornerRadius(dp(15));
+        d.setStroke(dp(1), Color.argb(30, 210, 230, 255));
+        return d;
+    }
+    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+}
