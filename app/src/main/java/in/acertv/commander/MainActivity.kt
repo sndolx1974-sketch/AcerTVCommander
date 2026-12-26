@@ -103,6 +103,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var ramUpdatedAt by remember{mutableStateOf("Not yet measured")}
  var ramLastError by remember{mutableStateOf("")}
  var ramAssessment by remember{mutableStateOf("Not checked")}
+ var cpuLoadSummary by remember{mutableStateOf("Not yet measured")}
  var tvDiagnostics by remember{mutableStateOf<TvDiagnostics?>(null)}
  var tvRecommendation by remember{mutableStateOf<TvRecommendation?>(null)}
  var guidancePassages by remember{mutableStateOf(listOf<String>())}
@@ -399,7 +400,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   try {
    val r=withContext(Dispatchers.IO) {
     (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use {
-     it.shell("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo; dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1")
+     it.shell("grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo; echo CPU_LOAD; cat /proc/loadavg 2>/dev/null; dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -1")
     }
    }
    if(r.isSuccess) {
@@ -408,6 +409,8 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     ramAvailableKb=Regex("MemAvailable:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
     ramSwapTotalKb=Regex("SwapTotal:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
     ramSwapFreeKb=Regex("SwapFree:\\s+(\\d+)").find(txt)?.groupValues?.get(1)?.toLongOrNull()?:0L
+    val loadLine=txt.substringAfter("CPU_LOAD","").lineSequence().firstOrNull { it.trim().matches(Regex("[0-9.]+\\s+[0-9.]+\\s+[0-9.]+.*")) }?.trim()
+    cpuLoadSummary=loadLine?.split(Regex("\\s+"))?.take(3)?.joinToString(" / ") ?: "Unavailable on this TV"
     foregroundPackage=Regex("(?:u0\\s+)?([A-Za-z0-9._]+)/(?:[A-Za-z0-9._$]+)").find(txt)?.groupValues?.get(1).orEmpty()
     rememberRecentPackage(foregroundPackage)
     val pct=if(ramTotalKb>0)ramAvailableKb*100/ramTotalKb else 0
@@ -753,7 +756,7 @@ suspend fun assessTv() {
      PanelCard("TV Health","Live memory, swap and diagnostic assessment"){
       Row(verticalAlignment=Alignment.CenterVertically){
        Text(if(ramLoading || assessmentLoading)"Updating…" else "Device health",fontSize=13.sp,color=Teal,modifier=Modifier.weight(1f))
-       OutlinedButton(onClick={scope.launch{refreshRam(true);assessTv()}},enabled=!ramLoading && !assessmentLoading && !busy){Text("Refresh")}
+       OutlinedButton(onClick={scope.launch{refreshRam(true);refreshStorage();assessTv()}},enabled=!ramLoading && !assessmentLoading && !busy){Text("Refresh")}
       }
       if(ramLoading || assessmentLoading) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
       val freePct=if(ramTotalKb>0L)ramAvailableKb*100L/ramTotalKb else 0L
@@ -763,6 +766,11 @@ suspend fun assessTv() {
        LinearProgressIndicator(progress={ramAvailableKb.toFloat()/ramTotalKb.toFloat()},modifier=Modifier.fillMaxWidth())
        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Swap in use",fontSize=13.sp,color=Color(0xFFB9D4EC));Text(((ramSwapTotalKb-ramSwapFreeKb).coerceAtLeast(0)/1024).toString()+" MB of "+(ramSwapTotalKb/1024)+" MB",fontSize=13.sp,color=Color.White)}
       } else Text("Memory readings are not available yet.",fontSize=13.sp,color=Color(0xFFB9D4EC))
+      Text("CPU load average (1 / 5 / 15 min): $cpuLoadSummary",fontSize=12.sp,color=Color(0xFFB9D4EC))
+      if(storageTotalKb>0L){
+       Text("Internal storage • ${(storageAvailableKb/1024).toString()} MB free of ${(storageTotalKb/1024).toString()} MB",fontSize=12.sp,color=Color(0xFFB9D4EC))
+       LinearProgressIndicator(progress={(storageTotalKb-storageAvailableKb).coerceAtLeast(0L).toFloat()/storageTotalKb.toFloat()},modifier=Modifier.fillMaxWidth())
+      } else Text("Internal storage: not measured yet",fontSize=12.sp,color=Color(0xFFB9D4EC))
       Text("Last updated: "+ramUpdatedAt,fontSize=11.sp,color=Color(0xFFB9D4EC))
       tvRecommendation?.let { rec ->
        Divider(color=Color(0xFF35516A))
@@ -805,7 +813,16 @@ suspend fun assessTv() {
     }
    } else if(remoteScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-     PanelCard("TV remote","Control your TV and open your installed apps"){
+     PanelCard("TV remote","Navigate with the directional pad and open installed apps"){
+      Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+       Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){ Spacer(Modifier.weight(1f)); RemoteButton("▲",Modifier.weight(1f)){run("input keyevent 19",scrollToResults=false)}; Spacer(Modifier.weight(1f)) }
+       Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+        RemoteButton("◀",Modifier.weight(1f)){run("input keyevent 21",scrollToResults=false)}
+        RemoteButton("OK",Modifier.weight(1f)){run("input keyevent 23",scrollToResults=false)}
+        RemoteButton("▶",Modifier.weight(1f)){run("input keyevent 22",scrollToResults=false)}
+       }
+       Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){ Spacer(Modifier.weight(1f)); RemoteButton("▼",Modifier.weight(1f)){run("input keyevent 20",scrollToResults=false)}; Spacer(Modifier.weight(1f)) }
+      }
       Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
        RemoteButton("Vol −",Modifier.weight(1f)){run("input keyevent 25",scrollToResults=false)}
        RemoteButton("Vol +",Modifier.weight(1f)){run("input keyevent 24",scrollToResults=false)}
@@ -813,8 +830,9 @@ suspend fun assessTv() {
        RemoteButton("Back",Modifier.weight(1f)){run("input keyevent 4")}
       }
       Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-       RemoteButton("Power",Modifier.weight(1f)){run("input keyevent 26")}
-       RemoteButton("Mute",Modifier.weight(1f)){run("input keyevent 164")}
+       RemoteButton("Power",Modifier.weight(1f)){run("input keyevent 26",scrollToResults=false)}
+       RemoteButton("Mute",Modifier.weight(1f)){run("input keyevent 164",scrollToResults=false)}
+       RemoteButton("Menu",Modifier.weight(1f)){run("input keyevent 82",scrollToResults=false)}
        RemoteButton("Refresh apps",Modifier.weight(1f)){loadTvApps()}
       }
       Text("Remote commands are sent only while the TV is connected. Some keys depend on TV firmware.",fontSize=11.sp,color=Color(0xFFB9D4EC))
@@ -889,11 +907,11 @@ suspend fun assessTv() {
      }
      Text("What would you like to do?",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color.White)
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-      HomeActionCard("TV Health","Memory and device checks","♥",Modifier.weight(1f)){healthScreen=true;appsScreen=false;remoteScreen=false;storageScreen=false;scope.launch{refreshRam(true);assessTv()}}
-      HomeActionCard("Debloat","Review system apps","▦",Modifier.weight(1f)){appsScreen=true;remoteScreen=false;storageScreen=false;healthScreen=false;if(tvSystemApps.isEmpty())loadTvApps()}
+      HomeActionCard("TV Health","Live memory, CPU/load and storage","♥",Modifier.weight(1f)){healthScreen=true;appsScreen=false;remoteScreen=false;storageScreen=false;scope.launch{refreshRam(true);refreshStorage();assessTv()}}
+      HomeActionCard("Improve My TV","Guided health assessment","✦",Modifier.weight(1f)){healthScreen=true;appsScreen=false;remoteScreen=false;storageScreen=false;scope.launch{refreshRam(true);refreshStorage();assessTv()}}
      }
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
-      HomeActionCard("Storage","Check free space","▤",Modifier.weight(1f)){storageScreen=true;appsScreen=false;remoteScreen=false;healthScreen=false;scope.launch{refreshStorage()}}
+      HomeActionCard("Apps & Storage","Review apps and free space","▤",Modifier.weight(1f)){storageScreen=true;appsScreen=false;remoteScreen=false;healthScreen=false;scope.launch{refreshStorage()}}
       HomeActionCard("Remote","Open your TV apps","⌁",Modifier.weight(1f)){remoteScreen=true;appsScreen=false;storageScreen=false;healthScreen=false;if(tvApps.isEmpty())loadTvApps()}
      }
      HomeActionCard("ADB Command Centre","Run custom commands directly on your TV","⌘",Modifier.fillMaxWidth()){helpDialog="adb"}
