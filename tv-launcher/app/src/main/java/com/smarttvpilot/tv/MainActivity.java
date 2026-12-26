@@ -126,6 +126,27 @@ public final class MainActivity extends Activity {
         brandBlock.addView(brand);
         brandBlock.addView(status);
         header.addView(brandBlock);
+        LinearLayout topActions = new LinearLayout(this);
+        topActions.setGravity(Gravity.CENTER_VERTICAL);
+        String[] glyphs = {"⌁", "↪", "▦", "⚙", "☷"};
+        String[] names = {"Wi-Fi settings", "Return to previous Home", "All apps", "Android settings", "Display adjustments"};
+        for (int i = 0; i < glyphs.length; i++) {
+            final int action = i;
+            TextView control = text(glyphs[i], 21, Color.WHITE, true);
+            control.setGravity(Gravity.CENTER);
+            control.setFocusable(true);
+            control.setContentDescription(names[i]);
+            control.setBackground(card(Color.argb(45, 10, 20, 32)));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(40), dp(40));
+            cp.setMargins(dp(4), 0, 0, 0);
+            topActions.addView(control, cp);
+            control.setOnFocusChangeListener((v, focused) -> {
+                v.setBackground(card(focused ? ACCENT : Color.argb(45, 10, 20, 32)));
+                ((TextView) v).setTextColor(focused ? BG : Color.WHITE);
+            });
+            control.setOnClickListener(v -> handleTopAction(action));
+        }
+        header.addView(topActions);
         content.addView(header);
 
         TextView welcome = text("Your entertainment,\nyour way.", 29, Color.WHITE, true);
@@ -224,6 +245,29 @@ public final class MainActivity extends Activity {
 
     private String readResponse(java.io.InputStream stream) {
         return new java.util.Scanner(stream, "UTF-8").useDelimiter("\\A").next();
+    }
+
+
+    private void handleTopAction(int action) {
+        try {
+            if (action == 0) {
+                startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+            } else if (action == 1) {
+                Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+                home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(home);
+            } else if (action == 2) {
+                pageView.smoothScrollTo(0, content.getHeight());
+            } else if (action == 3) {
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+            } else {
+                android.widget.Toast.makeText(this, "Display adjustments are available in TV Settings.",
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "This control is unavailable on this TV.",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void loadCachedWallpaper() {
