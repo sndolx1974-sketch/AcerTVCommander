@@ -1,19 +1,51 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val cleanYourTvGenerated = layout.buildDirectory.dir("generated/cleanyourtv")
+
+val stageCleanYourTvSources by tasks.registering(Sync::class) {
+    from("../cleanyourtv/launcher/app/src/main/java") { into("java") }
+    from("../cleanyourtv/launcher/app/src/main/res") { into("res") }
+    into(cleanYourTvGenerated)
+
+    // Keep upstream's source intact. Apply Stimulus-specific safety restrictions to the generated build copy.
+    doLast {
+        val configFile = cleanYourTvGenerated.get()
+            .file("java/com/gathin/tvhome/Config.java").asFile
+        val source = configFile.readText()
+        val anchor = """        }
+        // A top-bar app is moved there, not copied: it leaves the grid."""
+        val replacement = """        }
+
+        // Stimulus safety profile: this build is an app-list launcher, not a system Home replacement.
+        // Ignore theme overrides that could request HOME routing, privileged service restoration,
+        // or registration of a system input-switcher handler.
+        homeSettings = false;
+        restoreKeyServices = false;
+        handleViewInputs = false;
+        stockHomeRedirect = "";
+        powerOnHome = false;
+        homeLongPressHome = false;
+        powerOnHomeAlways = false;
+
+        // A top-bar app is moved there, not copied: it leaves the grid."""
+        check(source.contains(anchor)) { "CleanYourTV Config.java safety patch anchor changed; refusing an unsafe build." }
+        configFile.writeText(source.replace(anchor, replacement))
+    }
 }
 
 android {
-    namespace = "com.smarttvpilot.tv"
+    // Keep upstream source package names while retaining Stimulus' installed package identity.
+    namespace = "com.gathin.tvhome"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "com.smarttvpilot.tv"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2"
+        targetSdk = 34
+        versionCode = 4
+        versionName = "0.2.0"
     }
 
     signingConfigs {
@@ -35,27 +67,32 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    sourceSets {
+        getByName("main") {
+            java.srcDir(cleanYourTvGenerated.map { it.dir("java") })
+            res.srcDir(cleanYourTvGenerated.map { it.dir("res") })
+        }
+        getByName("test") {
+            java.srcDir("../cleanyourtv/launcher/app/src/test/java")
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
+    testOptions {
+        unitTests.isIncludeAndroidResources = false
     }
 }
 
+tasks.named("preBuild").configure {
+    dependsOn(stageCleanYourTvSources)
+}
+
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.activity:activity-compose:1.10.0")
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.dynamicanimation:dynamicanimation:1.0.0")
+    testImplementation("junit:junit:4.13.2")
 }
