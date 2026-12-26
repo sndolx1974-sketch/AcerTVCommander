@@ -1,0 +1,67 @@
+name: Device compatibility report
+description: Share a real-device test result
+title: "[Device]: "
+labels: ["device-compatibility"]
+body:
+  - type: input
+    id: manufacturer
+    attributes:
+      label: TV manufacturer
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Exact model
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android/Google TV version
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware/build number
+    validations:
+      required: false
+  - type: input
+    id: app
+    attributes:
+      label: SmartTVPilot version/build
+    validations:
+      required: true
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Feature tested
+      options:
+        - ADB pairing/connection
+        - ADB Command Centre
+        - TV Health diagnostics
+        - Storage
+        - App management
+        - Remote
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Result
+      options:
+        - Works as expected
+        - Partially works
+        - Does not work
+        - Not tested
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Steps and observations
+      description: Include errors and limitations. Do not include pairing codes, serial numbers or private network details.
+    validations:
+      required: true
