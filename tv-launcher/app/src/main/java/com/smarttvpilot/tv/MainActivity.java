@@ -116,6 +116,8 @@ public final class MainActivity extends Activity {
         date.setTextColor(Color.rgb(185, 204, 218));
         clockBlock.addView(clock);
         clockBlock.addView(date);
+        weatherText = text("Checking weather…", 12, Color.rgb(35, 43, 55), false);
+        clockBlock.addView(weatherText);
         header.addView(clockBlock, new LinearLayout.LayoutParams(0, dp(64), 1));
         LinearLayout brandBlock = new LinearLayout(this);
         brandBlock.setOrientation(LinearLayout.VERTICAL);
@@ -149,11 +151,7 @@ public final class MainActivity extends Activity {
         header.addView(topActions);
         content.addView(header);
 
-        TextView welcome = text("Your entertainment,\nyour way.", 29, Color.WHITE, true);
-        welcome.setPadding(0, dp(22), 0, dp(5));
-        content.addView(welcome);
-        weatherText = text("Checking weather…", 13, Color.WHITE, false);
-        content.addView(weatherText);
+
 
         List<AppEntry> favourites = new ArrayList<>();
         for (String pkg : preferences.getString("favourites", "").split("\\|")) {
@@ -203,13 +201,14 @@ public final class MainActivity extends Activity {
         if (entries.isEmpty()) return;
         TextView heading = text(title, 13, ACCENT, true);
         heading.setLetterSpacing(0.12f);
-        heading.setPadding(0, dp(24), 0, dp(11));
+        heading.setPadding(0, dp(28), 0, dp(11));
         content.addView(heading);
         HorizontalScrollView horizontal = new HorizontalScrollView(this);
         horizontal.setHorizontalScrollBarEnabled(false);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         for (AppEntry entry : entries) row.addView(appTile(entry, true));
+        row.setPadding(0, 0, dp(24), 0);
         horizontal.addView(row);
         content.addView(horizontal);
     }
