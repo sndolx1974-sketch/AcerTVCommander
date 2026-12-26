@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest a practical improvement or new capability
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Describe the real TV-owner problem, not just the proposed button or feature.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices or users affected
+      description: Mention TV models, Android versions or use cases if known.
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety and privacy
+      options:
+        - label: I have considered possible data loss, security and device-specific risks.
+          required: true
