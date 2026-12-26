@@ -131,9 +131,8 @@ public final class MainActivity extends Activity {
         TextView welcome = text("Your entertainment,\nyour way.", 29, Color.WHITE, true);
         welcome.setPadding(0, dp(22), 0, dp(5));
         content.addView(welcome);
-        TextView subtitle = text("Your favourite apps and recent activity, together.", 13,
-                Color.rgb(185, 204, 218), false);
-        content.addView(subtitle);
+        weatherText = text("Checking weather…", 13, Color.WHITE, false);
+        content.addView(weatherText);
 
         List<AppEntry> favourites = new ArrayList<>();
         for (String pkg : preferences.getString("favourites", "").split("\\|")) {
@@ -220,6 +219,89 @@ public final class MainActivity extends Activity {
         tile.setOnClickListener(v -> launch(app));
         tile.setOnLongClickListener(v -> { toggleFavourite(app); return true; });
         return tile;
+    }
+
+
+    private String readResponse(java.io.InputStream stream) {
+        return new java.util.Scanner(stream, "UTF-8").useDelimiter("\\A").next();
+    }
+
+    private void loadCachedWallpaper() {
+        File file = new File(getFilesDir(), "stimulus-wallpaper.jpg");
+        if (!file.exists()) return;
+        io.execute(() -> {
+            try (FileInputStream in = new FileInputStream(file)) {
+                Bitmap bitmap = BitmapFactory.decodeStream(in);
+                if (bitmap != null) runOnUiThread(() -> applyWallpaper(bitmap));
+            } catch (Exception ignored) { }
+        });
+    }
+
+    private void refreshWallpaperAndWeather() {
+        io.execute(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(
+                        "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=en-US").openConnection();
+                c.setConnectTimeout(5000); c.setReadTimeout(5000);
+                JSONObject root = new JSONObject(readResponse(c.getInputStream()));
+                c.disconnect();
+                JSONArray images = root.optJSONArray("images");
+                if (images != null && images.length() > 0) {
+                    String imageUrl = "https://www.bing.com" + images.getJSONObject(0).optString("url");
+                    HttpURLConnection img = (HttpURLConnection) new URL(imageUrl).openConnection();
+                    img.setConnectTimeout(7000); img.setReadTimeout(7000);
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inSampleSize = 2;
+                    Bitmap bitmap = BitmapFactory.decodeStream(img.getInputStream(), null, opts);
+                    img.disconnect();
+                    if (bitmap != null) {
+                        File file = new File(getFilesDir(), "stimulus-wallpaper.jpg");
+                        try (FileOutputStream out = new FileOutputStream(file)) {
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out);
+                        }
+                        runOnUiThread(() -> applyWallpaper(bitmap));
+                    }
+                }
+            } catch (Exception ignored) { }
+            refreshWeather();
+        });
+    }
+
+    private void applyWallpaper(Bitmap bitmap) {
+        if (pageView == null || bitmap == null) return;
+        pageView.setBackground(new BitmapDrawable(getResources(), bitmap));
+        content.setBackgroundColor(Color.argb(62, 5, 12, 25));
+    }
+
+    private void refreshWeather() {
+        try {
+            HttpURLConnection loc = (HttpURLConnection) new URL("https://ipwho.is/").openConnection();
+            loc.setConnectTimeout(5000); loc.setReadTimeout(5000);
+            JSONObject place = new JSONObject(readResponse(loc.getInputStream()));
+            loc.disconnect();
+            double lat = place.optDouble("latitude", Double.NaN);
+            double lon = place.optDouble("longitude", Double.NaN);
+            String city = place.optString("city", "");
+            if (Double.isNaN(lat) || Double.isNaN(lon)) return;
+            String endpoint = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
+                    + "&longitude=" + lon + "&current=temperature_2m,weather_code&timezone=auto";
+            HttpURLConnection weather = (HttpURLConnection) new URL(endpoint).openConnection();
+            weather.setConnectTimeout(5000); weather.setReadTimeout(5000);
+            JSONObject current = new JSONObject(readResponse(weather.getInputStream())).optJSONObject("current");
+            weather.disconnect();
+            if (current != null) {
+                String value = (city.isEmpty() ? "" : city + "  •  ")
+                        + Math.round(current.optDouble("temperature_2m")) + "°";
+                runOnUiThread(() -> { if (weatherText != null) weatherText.setText(value); });
+            }
+        } catch (Exception ignored) {
+            runOnUiThread(() -> { if (weatherText != null) weatherText.setText("Weather unavailable"); });
+        }
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        io.shutdownNow();
     }
 
     private void launch(AppEntry app) {
