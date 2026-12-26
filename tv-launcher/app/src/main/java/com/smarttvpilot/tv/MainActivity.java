@@ -2,6 +2,7 @@ package com.smarttvpilot.tv;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -35,10 +36,12 @@ public final class MainActivity extends Activity {
     private SharedPreferences preferences;
 
     private static final class AppEntry {
-        final String label, packageName;
+        final String label, packageName, activityName, launchCategory;
         final android.graphics.drawable.Drawable icon;
-        AppEntry(String label, String packageName, android.graphics.drawable.Drawable icon) {
-            this.label = label; this.packageName = packageName; this.icon = icon;
+        AppEntry(String label, String packageName, String activityName, String launchCategory,
+                 android.graphics.drawable.Drawable icon) {
+            this.label = label; this.packageName = packageName; this.activityName = activityName;
+            this.launchCategory = launchCategory; this.icon = icon;
         }
     }
 
@@ -76,7 +79,9 @@ public final class MainActivity extends Activity {
             String pkg = ri.activityInfo.packageName;
             if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
             CharSequence label = ri.loadLabel(pm);
-            apps.add(new AppEntry(label == null ? pkg : label.toString(), pkg, ri.loadIcon(pm)));
+            apps.add(new AppEntry(label == null ? pkg : label.toString(), pkg,
+                    ri.activityInfo.name, query.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+                    ? Intent.CATEGORY_LEANBACK_LAUNCHER : Intent.CATEGORY_LAUNCHER, ri.loadIcon(pm)));
         }
     }
 
@@ -193,16 +198,34 @@ public final class MainActivity extends Activity {
     }
 
     private void launch(AppEntry app) {
-        Intent intent = getPackageManager().getLaunchIntentForPackage(app.packageName);
-        if (intent == null) return;
+        Intent intent = new Intent(Intent.ACTION_MAIN);
+        intent.addCategory(app.launchCategory);
+        intent.setComponent(new ComponentName(app.packageName, app.activityName));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(intent);
-            recent.remove(app.packageName);
-            recent.add(0, app.packageName);
-            while (recent.size() > 12) recent.remove(recent.size() - 1);
-            preferences.edit().putString("recent", join(recent)).apply();
-        } catch (Exception ignored) { }
+        } catch (Exception explicitLaunchFailure) {
+            // Some TV apps expose a package launch intent that differs from the
+            // activity returned by launcher discovery. Try Android's package fallback.
+            Intent fallback = getPackageManager().getLaunchIntentForPackage(app.packageName);
+            if (fallback == null) {
+                android.widget.Toast.makeText(this, "This app does not expose a launch activity.",
+                        android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(fallback);
+            } catch (Exception fallbackFailure) {
+                android.widget.Toast.makeText(this, "Unable to open " + app.label,
+                        android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        recent.remove(app.packageName);
+        recent.add(0, app.packageName);
+        while (recent.size() > 12) recent.remove(recent.size() - 1);
+        preferences.edit().putString("recent", join(recent)).apply();
     }
 
     private void toggleFavourite(AppEntry app) {
