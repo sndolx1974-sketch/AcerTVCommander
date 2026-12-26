@@ -112,7 +112,10 @@ public final class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(42), dp(26), dp(42), dp(38));
         page.addView(content);
+        pageView = page;
         setContentView(page);
+        loadCachedWallpaper();
+        refreshWallpaperAndWeather();
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -134,15 +137,6 @@ public final class MainActivity extends Activity {
         weatherText = text("Checking weather…", 12, Color.rgb(35, 43, 55), false);
         clockBlock.addView(weatherText);
         header.addView(clockBlock, new LinearLayout.LayoutParams(0, dp(64), 1));
-        LinearLayout brandBlock = new LinearLayout(this);
-        brandBlock.setOrientation(LinearLayout.VERTICAL);
-        brandBlock.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        TextView brand = text("STIMULUS", 21, Color.WHITE, true);
-        brand.setLetterSpacing(0.16f);
-        TextView status = text("YOUR TV • YOUR SPACE", 10, ACCENT, true);
-        brandBlock.addView(brand);
-        brandBlock.addView(status);
-        header.addView(brandBlock);
         LinearLayout topActions = new LinearLayout(this);
         topActions.setGravity(Gravity.CENTER_VERTICAL);
         String[] glyphs = {"⌁", "↪", "▦", "⚙", "☷"};
@@ -168,11 +162,8 @@ public final class MainActivity extends Activity {
 
 
 
-        List<AppEntry> favourites = new ArrayList<>();
-        for (String pkg : preferences.getString("favourites", "").split("\\|")) {
-            AppEntry a = find(pkg); if (a != null) favourites.add(a);
-        }
-        if (!favourites.isEmpty()) section("FAVOURITES  •  HOLD AN APP TO PIN OR UNPIN", favourites);
+        List<AppEntry> favourites = getFavourites();
+        if (!favourites.isEmpty()) section("FAVOURITES", favourites);
 
         List<AppEntry> recents = entriesFor(recent, 8);
         List<AppEntry> streaming = new ArrayList<>();
@@ -180,8 +171,8 @@ public final class MainActivity extends Activity {
         if (!recents.isEmpty()) section("RECENTLY OPENED", recents);
         if (!streaming.isEmpty()) section("CONTINUE WATCHING", recents.isEmpty() ? streaming : mergeUnique(recents, streaming));
         section("ALL APPS", apps);
-        TextView footer = text("STIMULUS 0.2.0   •   OK: open   •   Long-press: pin or unpin", 11,
-                Color.rgb(112, 130, 154), false);
+        TextView footer = text("OK: open   •   Long-press an app: add or remove favourite", 11,
+                Color.rgb(180, 194, 210), false);
         footer.setPadding(0, dp(26), 0, 0);
         content.addView(footer);
     }
@@ -273,10 +264,9 @@ public final class MainActivity extends Activity {
             } else if (action == 2) {
                 pageView.smoothScrollTo(0, content.getHeight());
             } else if (action == 3) {
-                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                showStimulusSettings();
             } else {
-                android.widget.Toast.makeText(this, "Display adjustments are available in TV Settings.",
-                        android.widget.Toast.LENGTH_SHORT).show();
+                startActivity(new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS));
             }
         } catch (Exception e) {
             android.widget.Toast.makeText(this, "This control is unavailable on this TV.",
@@ -348,13 +338,68 @@ public final class MainActivity extends Activity {
             JSONObject current = new JSONObject(readResponse(weather.getInputStream())).optJSONObject("current");
             weather.disconnect();
             if (current != null) {
+                int code = current.optInt("weather_code", -1);
+                String condition = weatherDescription(code);
                 String value = (city.isEmpty() ? "" : city + "  •  ")
-                        + Math.round(current.optDouble("temperature_2m")) + "°";
+                        + Math.round(current.optDouble("temperature_2m")) + "°"
+                        + (condition.isEmpty() ? "" : "  •  " + condition);
                 runOnUiThread(() -> { if (weatherText != null) weatherText.setText(value); });
             }
         } catch (Exception ignored) {
             runOnUiThread(() -> { if (weatherText != null) weatherText.setText("Weather unavailable"); });
         }
+    }
+
+    private String weatherDescription(int code) {
+        if (code == 0) return "Clear";
+        if (code == 1 || code == 2) return "Partly cloudy";
+        if (code == 3) return "Cloudy";
+        if (code == 45 || code == 48) return "Fog";
+        if (code >= 51 && code <= 67) return "Drizzle / rain";
+        if (code >= 71 && code <= 77) return "Snow";
+        if (code >= 80 && code <= 82) return "Showers";
+        if (code >= 95) return "Thunderstorm";
+        return "";
+    }
+
+    private List<AppEntry> getFavourites() {
+        List<String> saved = new ArrayList<>();
+        String raw = preferences.getString("favourites", "");
+        if (!raw.isEmpty()) Collections.addAll(saved, raw.split("\\\\|"));
+        List<AppEntry> result = entriesFor(saved, 4);
+        if (result.isEmpty() && !apps.isEmpty()) {
+            String[] preferred = {"youtube", "netflix", "primevideo", "amazonvideo", "disney", "hotstar", "zee5", "sonyliv"};
+            for (String hint : preferred) {
+                for (AppEntry app : apps) {
+                    if (app.packageName.toLowerCase().contains(hint) && !contains(result, app.packageName)) result.add(app);
+                    if (result.size() == 4) break;
+                }
+                if (result.size() == 4) break;
+            }
+            for (AppEntry app : apps) {
+                if (result.size() == 4) break;
+                if (!contains(result, app.packageName)) result.add(app);
+            }
+            List<String> packages = new ArrayList<>();
+            for (AppEntry app : result) packages.add(app.packageName);
+            preferences.edit().putString("favourites", join(packages)).apply();
+        }
+        return result;
+    }
+
+    private void showStimulusSettings() {
+        String[] options = {"Refresh scenic wallpaper", "Refresh weather and location",
+                "Open Android TV settings", "Open display settings"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Stimulus Settings")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) refreshWallpaperAndWeather();
+                    else if (which == 1) refreshWeather();
+                    else if (which == 2) startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                    else startActivity(new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS));
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     @Override protected void onDestroy() {
