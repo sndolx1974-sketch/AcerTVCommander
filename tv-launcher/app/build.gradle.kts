@@ -32,6 +32,13 @@ val stageCleanYourTvSources by tasks.registering(Sync::class) {
         // A top-bar app is moved there, not copied: it leaves the grid."""
         check(source.contains(anchor)) { "CleanYourTV Config.java safety patch anchor changed; refusing an unsafe build." }
         configFile.writeText(source.replace(anchor, replacement))
+
+        val stringsFile = cleanYourTvGenerated.get()
+            .file("res/values/strings.xml").asFile
+        val stringsSource = stringsFile.readText()
+        val oldAppName = """<string name="app_name">Home</string>"""
+        check(stringsSource.contains(oldAppName)) { "CleanYourTV app_name resource changed; refusing an unexpected branding patch." }
+        stringsFile.writeText(stringsSource.replace(oldAppName, """<string name="app_name">Stimulus</string>"""))
     }
 }
 

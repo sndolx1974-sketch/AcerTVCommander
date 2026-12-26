@@ -5,6 +5,7 @@ on:
     branches:
       - project/smarttvpilot-tp-0.1.0
       - project/smarttvpilot-restart-build58
+      - feature/stimulus-0.2.0-cleanyourtv
     paths:
       - 'app/**'
       - 'tv-launcher/**'
