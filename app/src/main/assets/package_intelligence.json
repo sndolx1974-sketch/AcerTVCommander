@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "title": "SmartTVPilot Offline Android TV Package Intelligence",
+  "updated": "2026-12-29",
+  "policy": "Guidance only. No package is approved for automatic disabling or removal. Acer R4G Android 14 currently has no approved debloat allowlist.",
+  "packages": [
+    [
+      "com.android.systemui",
+      "Core Android system component",
+      "RED • protected",
+      "Provides core system UI, status/navigation surfaces and critical system interaction.",
+      [
+        "system ui",
+        "core",
+        "interface",
+        "status bar"
+      ]
+    ],
+    [
+      "com.android.settings",
+      "Android Settings",
+      "RED • protected",
+      "Provides device settings and recovery access. Disabling can make configuration and recovery difficult.",
+      [
+        "settings",
+        "configuration",
+        "recovery"
+      ]
+    ],
+    [
+      "com.android.providers.settings",
+      "Settings provider",
+      "RED • protected",
+      "Stores and serves Android system settings used by the operating system and applications.",
+      [
+        "settings database",
+        "provider",
+        "system"
+      ]
+    ],
+    [
+      "com.android.packageinstaller",
+      "Package installer",
+      "RED • protected",
+      "Handles application installation and package confirmation. Keep enabled.",
+      [
+        "installer",
+        "install",
+        "package manager"
+      ]
+    ],
+    [
+      "com.google.android.gms",
+      "Google Play services",
+      "RED • protected",
+      "Provides shared Google services and APIs used by many apps, account flows, notifications and TV features.",
+      [
+        "google",
+        "play services",
+        "account",
+        "services"
+      ]
+    ],
+    [
+      "com.google.android.gsf",
+      "Google Services Framework",
+      "RED • protected",
+      "Supports Google service registration and device integration. Dependencies vary by firmware.",
+      [
+        "google",
+        "framework",
+        "registration"
+      ]
+    ],
+    [
+      "com.google.android.tvlauncher",
+      "Android TV Home launcher",
+      "RED • protected HOME",
+      "Home-screen launcher. Disabling or replacing it can leave the TV without a reliable Home experience.",
+      [
+        "home",
+        "launcher",
+        "android tv home"
+      ]
+    ],
+    [
+      "com.google.android.apps.tv.launcherx",
+      "Google TV launcher",
+      "RED • protected HOME",
+      "Google TV home experience. Keep enabled unless a tested device-specific recovery plan exists.",
+      [
+        "home",
+        "launcher",
+        "google tv"
+      ]
+    ],
+    [
+      "com.google.android.setupwizard",
+      "Setup wizard",
+      "RED • protected",
+      "Device setup and provisioning component. Disabling can break setup or recovery flows.",
+      [
+        "setup",
+        "wizard",
+        "provisioning"
+      ]
+    ],
+    [
+      "com.android.tv.settings",
+      "Android TV settings",
+      "RED • protected",
+      "TV-specific settings interface. Keep enabled to preserve access to device controls.",
+      [
+        "tv settings",
+        "configuration"
+      ]
+    ],
+    [
+      "com.android.permissioncontroller",
+      "Permission controller",
+      "RED • protected",
+      "Manages runtime permissions and privacy prompts for applications.",
+      [
+        "permissions",
+        "privacy"
+      ]
+    ],
+    [
+      "com.android.providers.media",
+      "Media provider",
+      "RED • protected",
+      "Indexes and manages shared media metadata used by apps and system features.",
+      [
+        "media",
+        "storage",
+        "provider"
+      ]
+    ],
+    [
+      "com.android.vending",
+      "Google Play Store",
+      "AMBER • review only",
+      "Google Play Store manages app discovery, updates and licensing. Removing or disabling it may affect updates and purchases.",
+      [
+        "google play",
+        "store",
+        "updates"
+      ]
+    ],
+    [
+      "com.google.android.tvrecommendations",
+      "Android TV recommendations",
+      "AMBER • review only",
+      "TV content recommendation component. Its behaviour and dependencies vary by TV firmware; inspect before changing.",
+      [
+        "recommendations",
+        "home screen",
+        "content"
+      ]
+    ],
+    [
+      "com.google.android.tv.remote.service",
+      "Android TV remote service",
+      "RED • protected",
+      "May support remote-control or device integration functions. Keep enabled unless the exact firmware role is verified.",
+      [
+        "remote",
+        "input",
+        "control"
+      ]
+    ],
+    [
+      "com.google.android.inputmethod.latin",
+      "Google keyboard / input method",
+      "AMBER • review only",
+      "Input method used for text entry. Disabling without another working keyboard can make TV text entry difficult.",
+      [
+        "keyboard",
+        "input",
+        "ime"
+      ]
+    ],
+    [
+      "com.google.android.youtube.tv",
+      "YouTube for TV",
+      "AMBER • user choice",
+      "Streaming application. It may be optional to an individual owner, but this database does not authorise disabling or removal.",
+      [
+        "youtube",
+        "streaming",
+        "media app"
+      ]
+    ],
+    [
+      "com.netflix.ninja",
+      "Netflix for TV",
+      "AMBER • user choice",
+      "Streaming application. Keep if used; app-specific removal is an owner decision and may affect remote shortcuts.",
+      [
+        "netflix",
+        "streaming",
+        "media app"
+      ]
+    ],
+    [
+      "com.amazon.amazonvideo.livingroom",
+      "Prime Video for TV",
+      "AMBER • user choice",
+      "Streaming application. Keep if used; no system-level removal recommendation is made.",
+      [
+        "prime video",
+        "amazon",
+        "streaming"
+      ]
+    ],
+    [
+      "com.disney.disneyplus",
+      "Disney+",
+      "AMBER • user choice",
+      "Streaming application. User preference determines whether it is wanted; no automatic action is recommended.",
+      [
+        "disney",
+        "streaming"
+      ]
+    ],
+    [
+      "in.startv.hotstar",
+      "JioHotstar",
+      "AMBER • user choice",
+      "Streaming application. User preference determines whether it is wanted; no automatic action is recommended.",
+      [
+        "hotstar",
+        "streaming"
+      ]
+    ],
+    [
+      "com.spotify.tv.android",
+      "Spotify for TV",
+      "AMBER • user choice",
+      "Media application. User preference determines whether it is wanted; no automatic action is recommended.",
+      [
+        "spotify",
+        "music",
+        "media"
+      ]
+    ],
+    [
+      "org.xbmc.kodi",
+      "Kodi",
+      "AMBER • user choice",
+      "Media-centre application. User preference determines whether it is wanted; no automatic action is recommended.",
+      [
+        "kodi",
+        "media centre"
+      ]
+    ],
+    [
+      "org.videolan.vlc",
+      "VLC",
+      "AMBER • user choice",
+      "Media player. User preference determines whether it is wanted; no automatic action is recommended.",
+      [
+        "vlc",
+        "video",
+        "media player"
+      ]
+    ]
+  ]
+}
