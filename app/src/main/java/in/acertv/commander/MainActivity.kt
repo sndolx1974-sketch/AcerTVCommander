@@ -1007,7 +1007,7 @@ suspend fun assessTv() {
        if(launcherInstallError.isNotBlank()) Text(launcherInstallError,fontSize=10.sp,color=Color(0xFFFFC36B))
        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedButton(onClick={launcherInstallConfirm=true},enabled=connected && !launcherInstallBusy && !busy,modifier=Modifier.weight(1f)){Text(if(launcherInstalledVersion.isNotBlank())"Update launcher" else "Install launcher")}
-        OutlinedButton(onClick={setStimulusAsDefault},enabled=connected && launcherInstalledVersion.isNotBlank() && !launcherLoading && !busy,modifier=Modifier.weight(1f)){Text(if(launcherLoading)"Setting…" else "Set default")}
+        OutlinedButton(onClick={setStimulusAsDefault()},enabled=connected && launcherInstalledVersion.isNotBlank() && !launcherLoading && !busy,modifier=Modifier.weight(1f)){Text(if(launcherLoading)"Setting…" else "Set default")}
        }
        TextButton(onClick={helpDialog="launchers"}){Text("Compare options")}
        }
