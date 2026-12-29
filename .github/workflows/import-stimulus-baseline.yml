@@ -1,0 +1,56 @@
+name: Import exact Stimulus launcher from Baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-stimulus:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out SmartTVPilot branch
+        uses: actions/checkout@v4
+        with:
+          ref: project/smarttvpilot-tp-0.1.0
+          fetch-depth: 0
+
+      - name: Extract Baseline source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .baseline-import
+          unzip -q .baseline-import/AcerTVCommander-PlumeUI-Fixed.zip -d /tmp/baseline
+          SRC=/tmp/baseline/AcerTVCommander-d656cca86fff4144ff91b80f27efd80af8b6ac84/tv-launcher
+          test -f "$SRC/app/src/main/AndroidManifest.xml"
+          test -f "$SRC/app/build.gradle.kts"
+          test -d "$SRC/app/src/main"
+          echo "Baseline Stimulus source verified at $SRC"
+
+      - name: Replace complete Stimulus module with Baseline module
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC=/tmp/baseline/AcerTVCommander-d656cca86fff4144ff91b80f27efd80af8b6ac84/tv-launcher
+          rm -rf tv-launcher
+          cp -a "$SRC" tv-launcher
+          diff -qr "$SRC" tv-launcher
+          echo "Copied complete tv-launcher module from Baseline."
+
+      - name: Commit imported Stimulus source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf .baseline-import
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A tv-launcher .baseline-import
+          if git diff --cached --quiet; then
+            echo "No Stimulus changes required."
+            exit 0
+          fi
+          git commit -m "Import exact Stimulus launcher from AcerTVCommander-Baseline"
+          git push origin HEAD:project/smarttvpilot-tp-0.1.0
