@@ -257,6 +257,37 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
    finally{busy=false}
   }
  }
+ fun setStimulusAsDefault() {
+  val n=port.toIntOrNull()
+  if(host.isBlank() || n==null) { launcherInstallError="Connect to your TV before changing its default launcher."; return }
+  if(launcherLoading || launcherInstallBusy || busy) return
+  launcherLoading=true
+  launcherInstallError=""
+  launcherInstallStatus="Requesting Stimulus as the default HOME launcher…"
+  scope.launch {
+   try {
+    val result=withContext(Dispatchers.IO) {
+     (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { client ->
+      client.shell("cmd package set-home-activity --user 0 com.smarttvpilot.tv/.MainActivity; echo TVPILOT_HOME_VERIFY; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+     }
+    }
+    val resolved=result.stdoutText.substringAfter("TVPILOT_HOME_VERIFY","").lineSequence().map{it.trim()}
+     .firstOrNull{it.contains("/") && it.contains("com.smarttvpilot.tv")}
+    if(result.isSuccess && resolved!=null) {
+     defaultLauncherPackage="com.smarttvpilot.tv"
+     launcherInstallStatus="Stimulus is the selected default HOME launcher"
+     launcherInstallError="Android reports Stimulus as the default. Press the TV remote HOME button to verify the firmware honours this preference."
+    } else {
+     launcherInstallStatus="TV did not confirm the default launcher change"
+     launcherInstallError="The TV did not report Stimulus as the resolved HOME app. Plume has not been disabled or removed. Use the TV's own Settings → Apps → Default apps → Home app if available."
+    }
+   } catch(t:Throwable) {
+    launcherInstallStatus="Could not change the default launcher"
+    launcherInstallError=t.message ?: t.javaClass.simpleName
+   } finally { launcherLoading=false }
+  }
+ }
+
  fun scanLaunchers() {
   val n=port.toIntOrNull()
   if(host.isBlank() || n==null) { launcherError="Connect your TV in Settings before scanning launchers."; return }
@@ -976,7 +1007,9 @@ suspend fun assessTv() {
        if(launcherInstallError.isNotBlank()) Text(launcherInstallError,fontSize=10.sp,color=Color(0xFFFFC36B))
        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedButton(onClick={launcherInstallConfirm=true},enabled=connected && !launcherInstallBusy && !busy,modifier=Modifier.weight(1f)){Text(if(launcherInstalledVersion.isNotBlank())"Update launcher" else "Install launcher")}
-        TextButton(onClick={helpDialog="launchers"}){Text("Compare options")}
+        OutlinedButton(onClick={setStimulusAsDefault},enabled=connected && launcherInstalledVersion.isNotBlank() && !launcherLoading && !busy,modifier=Modifier.weight(1f)){Text(if(launcherLoading)"Setting…" else "Set default")}
+       }
+       TextButton(onClick={helpDialog="launchers"}){Text("Compare options")}
        }
       }
      }
