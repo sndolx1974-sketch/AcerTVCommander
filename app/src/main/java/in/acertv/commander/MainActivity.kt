@@ -119,6 +119,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  var remoteScreen by remember{mutableStateOf(false)}
  var storageScreen by remember{mutableStateOf(false)}
  var healthScreen by remember{mutableStateOf(false)}
+ var helpScreen by remember{mutableStateOf(false)}
  var adbScreen by remember{mutableStateOf(false)}
  var commandHistory by remember { mutableStateOf(initialCommandHistory.split("\n").filter { it.isNotBlank() }.distinct().take(20)) }
  var storageLoading by remember{mutableStateOf(false)}
@@ -663,12 +664,12 @@ suspend fun assessTv() {
     Box(Modifier.size(46.dp).background(Color(0xFF073B69),RoundedCornerShape(13.dp)).border(1.dp,Color(0xFF19BCEB),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){Text("✓",fontSize=31.sp,fontWeight=FontWeight.Black,color=Color(0xFF5BFA67))}
     Column{Text("SmartTVPilot",fontWeight=FontWeight.ExtraBold,fontSize=25.sp,color=Color.White);Text("Your TV. Healthier. Smarter. Simpler.",fontSize=11.sp,color=Color(0xFFB8D9F5))}
    }},
-   actions={IconButton(onClick={settings=!settings;adbScreen=false;appsScreen=false;remoteScreen=false}){Text("⚙",fontSize=25.sp,color=Color.White)}},
+   actions={IconButton(onClick={settings=!settings;helpScreen=false;adbScreen=false;appsScreen=false;remoteScreen=false}){Text("⚙",fontSize=25.sp,color=Color.White)}},
    colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg)
   )},
   bottomBar={NavigationBar(containerColor=Color(0xFF06152B),contentColor=Teal){
    NavigationBarItem(selected=!settings,onClick={settings=false;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false},icon={Text("⌂",fontSize=23.sp)},label={Text("Home")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
-   NavigationBarItem(selected=settings,onClick={settings=true;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false},icon={Text("⚙",fontSize=22.sp)},label={Text("Settings")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
+   NavigationBarItem(selected=helpScreen,onClick={helpScreen=true;settings=false;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false},icon={Text("?",fontSize=22.sp,fontWeight=FontWeight.Bold)},label={Text("Help")},colors=NavigationBarItemDefaults.colors(selectedIconColor=Teal,selectedTextColor=Teal,indicatorColor=Color(0xFF0C3551)))
   }}
  ){pad->
   Column(Modifier.fillMaxSize().padding(pad).verticalScroll(scrollState).padding(horizontal=12.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
@@ -678,7 +679,7 @@ suspend fun assessTv() {
       Box(Modifier.size(43.dp).background(Color(0xFF3CEB45),RoundedCornerShape(50)),contentAlignment=Alignment.Center){Text("✓",fontSize=29.sp,fontWeight=FontWeight.Black,color=Color(0xFF063B30))}
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)){Text(if(connected)"Your TV is connected" else "Connect your TV",fontSize=18.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(if(host.isBlank())"Secure wireless ADB • Same Wi-Fi" else "$host  •  Android TV",fontSize=13.sp,color=Color(0xFFB6D5DD))}
-      TextButton(onClick={settings=true;manualConnection=true;expanded=false;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false}){Text("Details",color=Teal)}
+      TextButton(onClick={settings=true;helpScreen=false;manualConnection=true;expanded=false;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false}){Text("Details",color=Teal)}
      }
      if(expanded){HorizontalDivider(color=Color(0xFF287E7D));Spacer(Modifier.height(5.dp));Text("IP: ${host.ifBlank{"Not set"}}     Connect port: ${port.ifBlank{"Not set"}}     Pairing port: ${pairPort.ifBlank{"Not set"}}",fontSize=12.sp,color=Color.White);Text(if(legacyTcp) "Enable USB debugging on the TV. Enter its Wi-Fi IP and network ADB port (usually 5555); accept the RSA authorization prompt on the TV. This works only on compatible firmware." else "Enable Wireless debugging on the TV and approve secure pairing. SmartTVPilot cannot enable it silently.",fontSize=11.sp,color=Color(0xFFBBD6E4))}
     }
@@ -738,6 +739,15 @@ suspend fun assessTv() {
      Text("Support SmartTVPilot development • optional",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Teal)
      Image(painter=painterResource(id=R.drawable.project_support_qr),contentDescription="Optional UPI donation QR code",modifier=Modifier.fillMaxWidth().heightIn(max=300.dp).padding(horizontal=24.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
      Text("Scan with any supported UPI app • UPI: schandiok81@okicici",fontSize=11.sp,color=Color(0xFFB9D4EC),textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
+    }
+   } else if(helpScreen) {
+    Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+     PanelCard("Help","Guides, compatibility information and safe-use instructions"){
+      OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.fillMaxWidth()){Text("App guide & safety")}
+      OutlinedButton(onClick={helpDialog="models"},modifier=Modifier.fillMaxWidth()){Text("TV compatibility")}
+      OutlinedButton(onClick={helpDialog="launchers"},modifier=Modifier.fillMaxWidth()){Text("Launcher help")}
+      OutlinedButton(onClick={helpDialog="troubleshoot"},modifier=Modifier.fillMaxWidth()){Text("Troubleshooting & restore")}
+     }
     }
    } else if(adbScreen) {
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -898,7 +908,18 @@ suspend fun assessTv() {
     }
    } else {
     Column(verticalArrangement=Arrangement.spacedBy(11.dp)){
-     HomeActionCard("Check TV Health","Full device health assessment","♥",Modifier.fillMaxWidth().heightIn(min=76.dp)){healthScreen=true;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;settings=false;scope.launch{refreshRam(true);assessTv()}}
+     val healthLevel=when {
+      !connected || ramTotalKb<=0L -> "AMBER"
+      ramAvailableKb*100L/ramTotalKb<10L -> "RED"
+      ramAvailableKb*100L/ramTotalKb<25L -> "AMBER"
+      else -> "GREEN"
+     }
+     val healthFill=when(healthLevel){"RED"->Color(0xFF5A1822);"AMBER"->Color(0xFF594018);else->Color(0xFF064B4A)}
+     val healthBorder=when(healthLevel){"RED"->Color(0xFFFF5364);"AMBER"->Color(0xFFFFC247);else->Color(0xFF20E7A2)}
+     val healthAccent=when(healthLevel){"RED"->Color(0xFFFF7180);"AMBER"->Color(0xFFFFD06A);else->Color(0xFF52F0C2)}
+     HomeActionCard("Check TV Health",if(!connected)"Connect your TV to check its health" else if(ramTotalKb<=0L)"Tap to run a health assessment" else "\${healthLevel} • \${ramAvailableKb*100L/ramTotalKb}% memory available","♥",Modifier.fillMaxWidth(),containerColor=healthFill,borderColor=healthBorder,accentColor=healthAccent,minHeight=76.dp){healthScreen=true;helpScreen=false;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;settings=false;scope.launch{refreshRam(true);assessTv()}}
+     HomeActionCard("Safe Maintenance",if(maintenanceReport.isNotBlank())"Guided maintenance • latest report available" else "Guided, approval-based TV maintenance","✦",Modifier.fillMaxWidth(),containerColor=Color(0xFF24365C),borderColor=Color(0xFF718BDA),accentColor=Color(0xFFB6C8FF),minHeight=76.dp){runSafeMaintenance()}
+     if(maintenanceReport.isNotBlank()) Text(maintenanceReport.lines().take(2).joinToString("\n"),fontSize=10.sp,color=Color(0xFFB9D4EC),maxLines=2,overflow=TextOverflow.Ellipsis)
      Text("Quick actions",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
       HomeActionCard("Apps & Storage","Manage apps and space","▤",Modifier.weight(1f)){storageScreen=true;adbScreen=false;appsScreen=false;remoteScreen=false;healthScreen=false;settings=false;scope.launch{refreshStorage()}}
@@ -923,13 +944,9 @@ suspend fun assessTv() {
      }
      Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0C2238)),border=BorderStroke(1.dp,Color(0xFF23435B))){
       Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-       Row(verticalAlignment=Alignment.CenterVertically){Text("More tools",fontSize=15.sp,fontWeight=FontWeight.Bold,color=Teal);Spacer(Modifier.weight(1f));Text("Advanced",fontSize=10.sp,color=Color(0xFF9FB7CA))}
-       OutlinedButton(onClick={adbScreen=true;settings=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("ADB Command Centre")}
-       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedButton(onClick={runSafeMaintenance()},enabled=connected && !maintenanceRunning && !busy,modifier=Modifier.weight(1f)){Text(if(maintenanceRunning)"Working…" else "Safe maintenance")}
-        OutlinedButton(onClick={helpDialog="readme"},modifier=Modifier.weight(1f)){Text("Diagnostics & help")}
-       }
-       if(maintenanceReport.isNotBlank()) Text(maintenanceReport.lines().take(2).joinToString("\n"),fontSize=10.sp,color=Color(0xFFB9D4EC),maxLines=2,overflow=TextOverflow.Ellipsis)
+       Row(verticalAlignment=Alignment.CenterVertically){Text("Advanced tool",fontSize=15.sp,fontWeight=FontWeight.Bold,color=Teal)}
+       OutlinedButton(onClick={adbScreen=true;settings=false;helpScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;healthScreen=false},modifier=Modifier.fillMaxWidth()){Text("ADB Command Centre")}
+
       }
      }
      if(tvDiagnostics!=null) Text("Last check: ${tvDiagnostics!!.model.ifBlank{"Android TV"}} • Android ${tvDiagnostics!!.androidVersion.ifBlank{"version unavailable"}}",fontSize=11.sp,color=Color(0xFF9FB7CA))
@@ -1086,7 +1103,7 @@ suspend fun assessTv() {
 
 }
 
-@Composable private fun HomeActionCard(title:String,subtitle:String,icon:String,modifier:Modifier=Modifier,onClick:()->Unit){ Card(onClick=onClick,modifier=modifier.heightIn(min=104.dp),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102A43)),border=BorderStroke(1.dp,Color(0xFF28516D))){ Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(icon,fontSize=20.sp,color=Teal);Text(title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(subtitle,fontSize=11.sp,color=Color(0xFFB9D4EC))} } }
+@Composable private fun HomeActionCard(title:String,subtitle:String,icon:String,modifier:Modifier=Modifier,containerColor:Color=Color(0xFF102A43),borderColor:Color=Color(0xFF28516D),accentColor:Color=Teal,minHeight:androidx.compose.ui.unit.Dp=104.dp,onClick:()->Unit){ Card(onClick=onClick,modifier=modifier.heightIn(min=minHeight),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=containerColor),border=BorderStroke(1.dp,borderColor)){ Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(icon,fontSize=20.sp,color=accentColor);Text(title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Color.White);Text(subtitle,fontSize=11.sp,color=Color(0xFFB9D4EC))} } }
 @Composable private fun PanelCard(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){ElevatedCard(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(19.dp),colors=CardDefaults.elevatedCardColors(containerColor=Panel)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(title,fontSize=18.sp,fontWeight=FontWeight.Bold);Text(subtitle,fontSize=12.sp,color=Color(0xFFB6CBDC));content()}}}
 @OptIn(ExperimentalFoundationApi::class)
  @Composable private fun RemoteButton(label:String,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit){
