@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import io.github.rhythmcache.adb.AdbClient
+import io.github.rhythmcache.adb.ShellChunk
 import io.github.rhythmcache.adb.FileKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -196,10 +197,26 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   busy=true;status="Connecting to TV and executing command…";output="Connecting to TV…\nExecuting: $command";save(host.trim(),pairPort.trim(),port.trim())
   scope.launch {
    try {
-    val r=withContext(Dispatchers.IO){(if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use{it.shell(command)}}
-    output=if(r.isSuccess)r.stdoutText.ifBlank{"Command completed successfully."} else "Command failed (${r.exitCode})\n${r.stderrText}"
-    connected=true;status=if(r.isSuccess)"Connected • command completed" else "TV reachable • command returned an error"
-    if(r.isSuccess) { healthSummary=output.take(900); if(scrollToResults) scrollState.animateScrollTo(scrollState.maxValue) }
+    val streamed=withContext(Dispatchers.IO) {
+     val buffer=StringBuilder()
+     var exitCode=0
+     (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { client ->
+      client.shellFlow(command).collect { chunk ->
+       when(chunk) {
+        is ShellChunk.Stdout -> buffer.append(chunk.text)
+        is ShellChunk.Stderr -> buffer.append(chunk.text)
+        is ShellChunk.Exit -> exitCode=chunk.code
+       }
+       withContext(Dispatchers.Main) { output=buffer.toString() }
+      }
+     }
+     buffer.toString() to exitCode
+    }
+    val resultText=streamed.first
+    val succeeded=streamed.second==0
+    output=if(succeeded)resultText.ifBlank{"Command completed successfully."} else "Command failed (${streamed.second})\n$resultText"
+    connected=true;status=if(succeeded)"Connected • command completed" else "TV reachable • command returned an error"
+    if(succeeded) { healthSummary=output.take(900); if(scrollToResults) scrollState.animateScrollTo(scrollState.maxValue) }
    } catch(t:Throwable){connected=false;status="Connection failed";output=(t.message?:t.javaClass.simpleName)+"\nCheck Wireless debugging and the current connection port."}
    finally{busy=false}
   }
