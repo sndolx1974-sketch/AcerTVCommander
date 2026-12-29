@@ -102,6 +102,16 @@ jobs:
           test -n "$PHONE_CERT"
           test -n "$TV_CERT"
           test "$PHONE_CERT" = "$TV_CERT" || { echo "Phone and TV launcher signing certificates do not match"; exit 1; }
+          unzip -p "$PHONE_APK" assets/package_intelligence.json > /tmp/package_intelligence.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/package_intelligence.json").read_text())
+          assert data.get("schemaVersion") == 1
+          assert len(data.get("packages", [])) >= 20
+          assert "No package is approved" in data.get("policy", "")
+          print(f"Bundled offline package intelligence verified: {len(data['packages'])} entries")
+          PY
           echo "Both APKs use the same permanent signing certificate."
           mkdir -p release-apks
           cp "$PHONE_APK" release-apks/SmartTVPilot-Phone-App-debug.apk

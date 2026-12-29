@@ -755,7 +755,7 @@ suspend fun assessTv() {
       if(busy) LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
       Text(status,fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=if(connected)Teal else Color(0xFFFFC36B))
       Text(output,fontSize=11.sp,color=Color(0xFFEAF5FF),maxLines=28,overflow=TextOverflow.Clip)
-      Text("Output appears as soon as the ADB shell call returns. This ADB library does not expose incremental stdout streaming.",fontSize=10.sp,color=Color(0xFF9FB7CA))
+      Text("Live output: stdout and stderr stream into this panel as the TV returns them.",fontSize=10.sp,color=Color(0xFF9FB7CA))
      }
      PanelCard("Command history","Your 20 most recent commands are saved on this phone"){
       if(commandHistory.isEmpty()) Text("No commands run yet.",fontSize=12.sp,color=Color(0xFFB9D4EC))
