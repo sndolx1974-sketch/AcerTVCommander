@@ -1012,7 +1012,6 @@ suspend fun assessTv() {
        TextButton(onClick={helpDialog="launchers"}){Text("Compare options")}
        }
       }
-     }
      Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0C2238)),border=BorderStroke(1.dp,Color(0xFF23435B))){
       Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
        Row(verticalAlignment=Alignment.CenterVertically){Text("Advanced tool",fontSize=15.sp,fontWeight=FontWeight.Bold,color=Teal)}
