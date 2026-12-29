@@ -78,23 +78,28 @@ jobs:
           echo "Permanent keystore decoded, password accepted, and alias validated."
           echo "TVPILOT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
-      - name: Assemble both APKs with the same permanent signing key
+      - name: Build and permanently sign Stimulus launcher APK
         shell: bash
+        env:
+          TVPILOT_KEYSTORE_PATH: ${{ runner.temp }}/smarttvpilot-permanent-signing.jks
+          TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
+          TVPILOT_KEY_ALIAS: ${{ secrets.TVPILOT_KEY_ALIAS }}
+          TVPILOT_KEY_PASSWORD: ${{ secrets.TVPILOT_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          cat > "$RUNNER_TEMP/sign-tv-launcher.init.gradle" <<'GRADLE'
-          gradle.projectsEvaluated {
-              def tvProject = gradle.rootProject.findProject(':tv-launcher')
-              def android = tvProject.extensions.getByName('android')
-              def ciSigning = android.signingConfigs.create('ciPermanent')
-              ciSigning.storeFile = new File(System.getenv('TVPILOT_KEYSTORE_PATH'))
-              ciSigning.storePassword = System.getenv('TVPILOT_KEYSTORE_PASSWORD')
-              ciSigning.keyAlias = System.getenv('TVPILOT_KEY_ALIAS')
-              ciSigning.keyPassword = System.getenv('TVPILOT_KEY_PASSWORD')
-              android.buildTypes.getByName('debug').signingConfig = ciSigning
-          }
-          GRADLE
-          gradle --no-daemon --init-script "$RUNNER_TEMP/sign-tv-launcher.init.gradle" :app:assembleDebug :tv-launcher:assembleDebug
+          gradle --no-daemon :tv-launcher:assembleDebug
+          TV_APK="$(find tv-launcher/app/build/outputs/apk/debug -type f -name '*.apk' -size +0c -print -quit)"
+          test -n "$TV_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$TVPILOT_KEYSTORE_PATH" \
+            --ks-key-alias "$TVPILOT_KEY_ALIAS" \
+            --ks-pass env:TVPILOT_KEYSTORE_PASSWORD \
+            --key-pass env:TVPILOT_KEY_PASSWORD \
+            "$TV_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$TV_APK"
+
+      - name: Build SmartTVPilot phone APK with signed Stimulus bundled inside
+        run: gradle --no-daemon :app:assembleDebug
         env:
           TVPILOT_KEYSTORE_PATH: ${{ runner.temp }}/smarttvpilot-permanent-signing.jks
           TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
