@@ -155,26 +155,49 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
  val scope= rememberCoroutineScope()
  val clip= androidx.compose.ui.platform.LocalClipboardManager.current
 
- fun runSafeMaintenance() {
+ fun runSafeMaintenance(showOutput:Boolean=true) {
   if(maintenanceRunning || busy) return
   val n=port.toIntOrNull()
-  if(host.isBlank() || n==null) { settings=true; output="Connect or pair your TV before running maintenance."; return }
+  if(host.isBlank() || n==null) {
+   output="Connect or pair your TV before running maintenance."
+   settings=true
+   return
+  }
+  if(showOutput) {
+   adbScreen=true; helpScreen=false; appsScreen=false; remoteScreen=false; storageScreen=false; healthScreen=false; settings=false
+  }
   maintenanceRunning=true
-  status="Preparing safe TV maintenance…"
+  status="Running live safe-maintenance checks…"
+  output="Connecting to TV…\\nPreparing read-only inventory and reversible checks…"
+  maintenanceReport=""
   scope.launch {
    try {
     val report=TvOptimisationEngine.runSafeMaintenance(
      appContext.getSharedPreferences("tv_optimisation",Context.MODE_PRIVATE)
     ) { command ->
+     val buffer=StringBuilder()
      val result=withContext(Dispatchers.IO) {
-      (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { it.shell(command) }
+      (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { client ->
+       var exitCode=0
+       client.shellFlow(command).collect { chunk ->
+        when(chunk) {
+         is ShellChunk.Stdout -> buffer.append(chunk.text)
+         is ShellChunk.Stderr -> buffer.append(chunk.text)
+         is ShellChunk.Exit -> exitCode=chunk.code
+        }
+        withContext(Dispatchers.Main) {
+         output="Running maintenance command…\\n\\n"+buffer.toString()
+        }
+       }
+       exitCode to buffer.toString()
+      }
      }
-     TvOptimisationEngine.ShellResult(result.isSuccess,result.stdoutText,result.stderrText)
+     TvOptimisationEngine.ShellResult(result.first==0,result.second,if(result.first==0) "" else "Command exited with code ${result.first}")
     }
     maintenanceReport=report.asPlainText()
     output=maintenanceReport
     connected=true
-    status="Safe maintenance finished"
+    status="Safe maintenance checks completed"
    } catch(t:Throwable) {
     maintenanceReport="Maintenance stopped: ${t.message ?: t.javaClass.simpleName}. No package or launcher changes were made."
     output=maintenanceReport
@@ -917,9 +940,8 @@ suspend fun assessTv() {
      val healthFill=when(healthLevel){"RED"->Color(0xFF5A1822);"AMBER"->Color(0xFF594018);else->Color(0xFF064B4A)}
      val healthBorder=when(healthLevel){"RED"->Color(0xFFFF5364);"AMBER"->Color(0xFFFFC247);else->Color(0xFF20E7A2)}
      val healthAccent=when(healthLevel){"RED"->Color(0xFFFF7180);"AMBER"->Color(0xFFFFD06A);else->Color(0xFF52F0C2)}
-     HomeActionCard("Check TV Health",if(!connected)"Connect your TV to check its health" else if(ramTotalKb<=0L)"Tap to run a health assessment" else "\${healthLevel} • \${ramAvailableKb*100L/ramTotalKb}% memory available","♥",Modifier.fillMaxWidth(),containerColor=healthFill,borderColor=healthBorder,accentColor=healthAccent,minHeight=76.dp){healthScreen=true;helpScreen=false;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;settings=false;scope.launch{refreshRam(true);assessTv()}}
-     HomeActionCard("Safe Maintenance",if(maintenanceReport.isNotBlank())"Guided maintenance • latest report available" else "Guided, approval-based TV maintenance","✦",Modifier.fillMaxWidth(),containerColor=Color(0xFF24365C),borderColor=Color(0xFF718BDA),accentColor=Color(0xFFB6C8FF),minHeight=76.dp){runSafeMaintenance()}
-     if(maintenanceReport.isNotBlank()) Text(maintenanceReport.lines().take(2).joinToString("\n"),fontSize=10.sp,color=Color(0xFFB9D4EC),maxLines=2,overflow=TextOverflow.Ellipsis)
+     HomeActionCard("Check TV Health",if(!connected)"Connect your TV to check its health" else if(ramTotalKb<=0L)"Tap to run a health assessment" else "$healthLevel • ${ramAvailableKb*100L/ramTotalKb}% memory available","♥",Modifier.fillMaxWidth(),containerColor=healthFill,borderColor=healthBorder,accentColor=healthAccent,minHeight=62.dp){healthScreen=true;helpScreen=false;adbScreen=false;appsScreen=false;remoteScreen=false;storageScreen=false;settings=false;scope.launch{refreshRam(true);assessTv()}}
+     HomeActionCard("Safe Maintenance",if(maintenanceRunning)"Running live checks • view command output" else "Run live TV checks • view command results","✦",Modifier.fillMaxWidth(),containerColor=Color(0xFF24365C),borderColor=Color(0xFF718BDA),accentColor=Color(0xFFB6C8FF),minHeight=62.dp){runSafeMaintenance()}
      Text("Quick actions",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)
      Row(horizontalArrangement=Arrangement.spacedBy(9.dp)){
       HomeActionCard("Apps & Storage","Manage apps and space","▤",Modifier.weight(1f)){storageScreen=true;adbScreen=false;appsScreen=false;remoteScreen=false;healthScreen=false;settings=false;scope.launch{refreshStorage()}}
