@@ -97,9 +97,16 @@ jobs:
             --key-pass env:TVPILOT_KEY_PASSWORD \
             "$TV_APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$TV_APK"
+          SIGNED_TV_APK="$RUNNER_TEMP/smarttvpilot-tv-launcher-signed.apk"
+          cp "$TV_APK" "$SIGNED_TV_APK"
+          echo "Signed Stimulus APK staged for SmartTVPilot: $SIGNED_TV_APK"
+          echo "TVPILOT_SIGNED_TV_APK=$SIGNED_TV_APK" >> "$GITHUB_ENV"
 
       - name: Build SmartTVPilot phone APK with signed Stimulus bundled inside
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          set -euo pipefail
+          test -s "$TVPILOT_SIGNED_TV_APK"
+          gradle --no-daemon :app:stageTvLauncherDebugApk :app:assembleDebug
         env:
           TVPILOT_KEYSTORE_PATH: ${{ runner.temp }}/smarttvpilot-permanent-signing.jks
           TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
