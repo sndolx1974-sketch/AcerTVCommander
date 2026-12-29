@@ -78,8 +78,23 @@ jobs:
           echo "Permanent keystore decoded, password accepted, and alias validated."
           echo "TVPILOT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
-      - name: Assemble both APKs with permanent signing
-        run: gradle --no-daemon :app:assembleDebug :tv-launcher:assembleDebug
+      - name: Assemble both APKs with the same permanent signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/sign-tv-launcher.init.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              def tvProject = gradle.rootProject.findProject(':tv-launcher')
+              def android = tvProject.extensions.getByName('android')
+              def ciSigning = android.signingConfigs.create('ciPermanent')
+              ciSigning.storeFile = new File(System.getenv('TVPILOT_KEYSTORE_PATH'))
+              ciSigning.storePassword = System.getenv('TVPILOT_KEYSTORE_PASSWORD')
+              ciSigning.keyAlias = System.getenv('TVPILOT_KEY_ALIAS')
+              ciSigning.keyPassword = System.getenv('TVPILOT_KEY_PASSWORD')
+              android.buildTypes.getByName('debug').signingConfig = ciSigning
+          }
+          GRADLE
+          gradle --no-daemon --init-script "$RUNNER_TEMP/sign-tv-launcher.init.gradle" :app:assembleDebug :tv-launcher:assembleDebug
         env:
           TVPILOT_KEYSTORE_PATH: ${{ runner.temp }}/smarttvpilot-permanent-signing.jks
           TVPILOT_KEYSTORE_PASSWORD: ${{ secrets.TVPILOT_KEYSTORE_PASSWORD }}
