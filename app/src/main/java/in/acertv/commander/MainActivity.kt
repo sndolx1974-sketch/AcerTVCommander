@@ -168,7 +168,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
   }
   maintenanceRunning=true
   status="Running live safe-maintenance checks…"
-  output="Connecting to TV…\\nPreparing read-only inventory and reversible checks…"
+  output="Connecting to TV…\nPreparing read-only inventory and reversible checks…"
   maintenanceReport=""
   scope.launch {
    try {
@@ -186,7 +186,7 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
          is ShellChunk.Exit -> exitCode=chunk.code
         }
         withContext(Dispatchers.Main) {
-         output="Running maintenance command…\\n\\n"+buffer.toString()
+         output="Running maintenance command…\n\n"+buffer.toString()
         }
        }
        exitCode to buffer.toString()
@@ -595,7 +595,7 @@ suspend fun assessTv() {
           output=r.stdoutText
           // Release the connection guard before starting the one-shot post-connect maintenance workflow.
           busy=false
-          runSafeMaintenance()
+          runSafeMaintenance(false)
          } else {
           connected=false
           status="TV found • pairing may be required"
