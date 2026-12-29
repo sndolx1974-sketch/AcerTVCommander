@@ -348,6 +348,22 @@ private fun Dashboard(initialHost:String,initialPort:String,initialPairPort:Stri
     launcherInstallProgress=100f
     launcherInstallStatus="Installed and verified • SmartTVPilot ${launcherInstalledVersion}"
     connected=true
+    // Ask Android to make Stimulus the preferred HOME activity. This changes only
+    // the HOME resolver preference; it does not disable or uninstall Plume.
+    val homeResult=withContext(Dispatchers.IO) {
+     (if(legacyTcp) AdbClient.connectTcp(host.trim(),n,key) else AdbClient.connectTls(host.trim(),n,key)).use { client ->
+      client.shell("cmd package set-home-activity --user 0 com.smarttvpilot.tv/.MainActivity; echo TVPILOT_HOME_VERIFY; cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+     }
+    }
+    val resolvedHome=homeResult.stdoutText.substringAfter("TVPILOT_HOME_VERIFY","").lineSequence()
+     .map{it.trim()}.firstOrNull{it.contains("/") && it.contains("com.smarttvpilot.tv")}
+    if(homeResult.isSuccess && resolvedHome!=null) {
+     launcherInstallStatus="Stimulus installed and set as default HOME • ${launcherInstalledVersion}"
+     launcherInstallError=""
+    } else {
+     launcherInstallStatus="Stimulus installed • default HOME not changed"
+     launcherInstallError="Android did not confirm Stimulus as the default HOME app. Plume remains unchanged. Open TV Settings → Apps → Default apps → Home app and select Stimulus, if your TV exposes that option. Some TV remotes have a dedicated Plume key that may always open Plume."
+    }
     scanLaunchers()
    } catch(t:Throwable) {
     launcherInstallError="Installation was not verified: ${t.message ?: t.javaClass.simpleName}. Your current HOME launcher was not changed."
