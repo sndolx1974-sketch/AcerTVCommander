@@ -2,6 +2,9 @@ name: Import exact Stimulus launcher from Baseline
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - project/smarttvpilot-tp-0.1.0
 
 permissions:
   contents: write
