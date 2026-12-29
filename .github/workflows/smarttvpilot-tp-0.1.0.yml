@@ -1,4 +1,5 @@
 name: SmartTVPilot TP-0.1.0 - Build & Verify
+# Rebuild after exact Stimulus Baseline source import.
 
 on:
   push:
