@@ -904,6 +904,23 @@ suspend fun assessTv() {
       HomeActionCard("Apps & Storage","Manage apps and space","▤",Modifier.weight(1f)){storageScreen=true;adbScreen=false;appsScreen=false;remoteScreen=false;healthScreen=false;settings=false;scope.launch{refreshStorage()}}
       HomeActionCard("Remote","Control your TV","⌁",Modifier.weight(1f)){remoteScreen=true;adbScreen=false;appsScreen=false;storageScreen=false;healthScreen=false;settings=false;if(tvApps.isEmpty())loadTvApps()}
      }
+     Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Panel),border=BorderStroke(1.dp,Color(0xFF28516D))){
+      Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+       Row(verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+         Text("TV Launcher",fontSize=16.sp,fontWeight=FontWeight.Bold,color=Color.White)
+         Text(if(defaultLauncherPackage.isNotBlank()) "Default: ${tvLaunchers.firstOrNull{it.pkg==defaultLauncherPackage}?.name ?: appDisplayName(defaultLauncherPackage)}" else "Current HOME launcher not scanned",fontSize=11.sp,color=Color(0xFFB9D4EC))
+        }
+        OutlinedButton(onClick={scanLaunchers()},enabled=connected && !launcherLoading && !busy){Text(if(launcherLoading)"Scanning…" else "Scan")}
+       }
+       Text("SmartTVPilot TV launcher • ${if(launcherInstalledVersion.isNotBlank()) "Installed $launcherInstalledVersion" else launcherInstallStatus}",fontSize=11.sp,color=Teal)
+       if(launcherInstallError.isNotBlank()) Text(launcherInstallError,fontSize=10.sp,color=Color(0xFFFFC36B))
+       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        OutlinedButton(onClick={launcherInstallConfirm=true},enabled=connected && !launcherInstallBusy && !busy,modifier=Modifier.weight(1f)){Text(if(launcherInstalledVersion.isNotBlank())"Update launcher" else "Install launcher")}
+        TextButton(onClick={helpDialog="launchers"}){Text("Compare options")}
+       }
+      }
+     }
      Card(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0C2238)),border=BorderStroke(1.dp,Color(0xFF23435B))){
       Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
        Row(verticalAlignment=Alignment.CenterVertically){Text("More tools",fontSize=15.sp,fontWeight=FontWeight.Bold,color=Teal);Spacer(Modifier.weight(1f));Text("Advanced",fontSize=10.sp,color=Color(0xFF9FB7CA))}
