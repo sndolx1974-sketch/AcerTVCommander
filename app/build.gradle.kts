@@ -4,10 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val signedTvLauncherApk = System.getenv("TVPILOT_SIGNED_TV_APK")
 val stageTvLauncherDebugApk by tasks.registering(Copy::class) {
-    dependsOn(":tv-launcher:assembleDebug")
-    from(project(":tv-launcher").layout.buildDirectory.dir("outputs/apk/debug")) {
-        include("*.apk")
+    if (!signedTvLauncherApk.isNullOrBlank()) {
+        // CI supplies the exact APK after signing it with the permanent SmartTVPilot key.
+        from(file(signedTvLauncherApk))
+    } else {
+        // Local builds retain the normal unsigned/debug launcher staging path.
+        dependsOn(":tv-launcher:assembleDebug")
+        from(project(":tv-launcher").layout.buildDirectory.dir("outputs/apk/debug")) {
+            include("*.apk")
+        }
     }
     into(layout.buildDirectory.dir("generated/smarttvpilot/debugAssets"))
     rename { "smarttvpilot-tv-launcher.apk" }
